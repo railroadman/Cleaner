@@ -1,0 +1,1132 @@
+import * as T from 'three'
+import {scene,add,PI,types,setTime} from './models.js'
+import {icons,tools} from './icons.js'
+import {RoomSound} from './sound.js'
+import {tween,stop,follow,releasePointer,pointerTool,useTool,toolBusy} from './motion.js'
+import {kitchenGroups,kitchenFloor,kitchenFits,shelve,mixShelves} from './kitchen.js'
+import {createRoom,items,slots,jobs,doors,props,plants,lighting} from './room.js'
+import {floorY,fits} from './layout.js'
+import {suspendTimer,setupTimer,startTimer,chargeSearch,chargeMistake,finishTimer,saveTimer,timerResult} from './timer.js'
+
+const $=sel=>document.querySelector(sel)
+const canvas=$('#room')
+const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+renderer.shadowMap.autoUpdate=false
+renderer.shadowMap.needsUpdate=true
+const camera=new T.OrthographicCamera(-9,9,6,-6,.1,100)
+const sun=add(scene,new T.DirectionalLight(0xfff0dc,2.27),2.5,10,5)
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:28})
+sun.shadow.mapSize.set(2048,2048)
+sun.shadow.normalBias=.019
+sun.shadow.bias=-.00024
+sun.castShadow=true
+const ambient=add(scene,new T.HemisphereLight(0xfff9ee,0xffdecc,1.48),0,1,0)
+const rim=add(scene,new T.DirectionalLight(0xd4f6ff,.68),-5,6,-4)
+const warm=add(scene,new T.PointLight(0xffc588,0,11),1.46,4.49,-.224)
+let alarm,current=null,kitchen=false,storageKey,groups,doorKey,initialized=false,winDelay
+const readout=$('#clockReadout')
+let evening=false,readoutTimer
+function setEvening(value,animate=true){
+  evening=value
+  document.body.classList.toggle('evening',value)
+  document.querySelectorAll('#daylight button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(value))))
+  const from=lighting.sky.material.opacity
+  function adjust(_,u){
+    const f=T.MathUtils.lerp(from,Number(value),u)
+    lighting.sky.material.opacity=f
+    sun.color.set(0xfff0dc).lerp(new T.Color(0xabb4ff),f)
+    sun.intensity=2.27-1.62*f
+    ambient.color.set(0xfff9ee).lerp(new T.Color(0xa39cd8),f)
+    ambient.groundColor.set(0xffdecc).lerp(new T.Color(0x9f7499),f)
+    ambient.intensity=1.48-.48*f
+    rim.color.set(0xd4f6ff).lerp(new T.Color(0x988fff),f)
+    warm.intensity=12*f
+    lighting.lamp.light.intensity=kitchen?1.8+6*f:3+12*f
+    if(kitchen){
+      warm.position.set(.2,3.16,-1.86)
+      warm.intensity=10*f
+    }else warm.position.set(1.46,4.49,-.224)
+    lighting.lamp.shade.emissiveIntensity=lighting.lamp.light.visible?.28+.88*f:0
+    draw()
+  }
+  if(animate)tween(lighting,620,adjust)
+  else adjust(1,1)
+}
+function tick(){
+  const now=new Date()
+  setTime(now)
+  readout.textContent=now.toTimeString().slice(0,8)
+  if(!document.hidden)draw()
+}
+function showClock(){
+  clearTimeout(readoutTimer)
+  readout.hidden=false
+  tick()
+  readoutTimer=setTimeout(()=>readout.hidden=true,6000)
+}
+let zoom=1,yaw=.67
+const center=new T.Vector3(),offset=new T.Vector2()
+function resize(){
+  if(!current)return
+  const w=innerWidth,h=innerHeight
+  if(canvas.clientWidth!==w||canvas.clientHeight!==h||!canvas.style.width){
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+    renderer.setSize(w,h)
+  }
+  const small=w<=730||h<=650
+  const top=h<=530?10:small?54:16,bottom=h<=530?82:small?106:125
+  frameRoom(w,h,top,bottom)
+  draw()
+}
+function frameRoom(w,h,top,bottom){
+  const pitch=.515
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(28)
+  camera.lookAt(0,0,0)
+  camera.updateMatrixWorld()
+  const bounds=new T.Box3()
+  for(let x of [-5.53,5.53])for(let z of [-4.65,4.65])for(let y of [-.59,(x<0||z<0)?4.84:0])
+    bounds.expandByPoint(new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse))
+  const size=bounds.getSize(new T.Vector3())
+  bounds.getCenter(center)
+  const scale=Math.min((w-30)/size.x,(h-top-bottom)/size.y)*zoom
+  const cx=center.x+offset.x,cy=center.y+(top-bottom)*.5/scale+offset.y
+  Object.assign(camera,{left:cx-w/2/scale,right:cx+w/2/scale,bottom:cy-h/2/scale,top:cy+h/2/scale})
+  camera.updateProjectionMatrix()
+}
+
+const hint=$('#hint'),marker=$('#marker'),choices=$('#choices'),modal=$('#modal')
+const finder=$('#findItem'),locator=$('#locator'),tag=locator.querySelector('span')
+let found=null,lastFound=-1
+const hintsKey='cleaner.hints'
+let hints=false
+try{hints=localStorage.getItem(hintsKey)==='true'}catch{}
+const audio=new RoomSound()
+let selected=null,tool=0,surface='',target=null,press=null,opened=false
+let noticeTimer,markerTimer,renderPending=false
+const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0)
+const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+const world=(p,y=0)=>p.localToWorld(vec(0,y,0))
+function screen(v){
+  const n=v.clone().project(camera)
+  return new T.Vector2((n.x+1)*innerWidth/2,(1-n.y)*innerHeight/2)
+}
+function draw(shadows=false){
+  if(!current)return
+  if(shadows)renderer.shadowMap.needsUpdate=true
+  if(renderPending)return
+  renderPending=true
+  requestAnimationFrame(()=>{
+    renderPending=false
+    if(!current)return
+    renderer.render(scene,camera)
+    drawLocator()
+    if(alarm&&!readout.hidden){
+      const pt=screen(world(alarm.p,.82))
+      readout.style.left=T.MathUtils.clamp(pt.x,58,innerWidth-58)+'px'
+      readout.style.top=Math.max(pt.y-12,42)+'px'
+    }
+    if(target){
+      const at=screen(world(target.p,target.height||0))
+      marker.style.left=Math.max(68,Math.min(innerWidth-68,at.x))+'px'
+      marker.style.top=Math.max(44,at.y-14)+'px'
+    }
+  })
+}
+function drawLocator(){
+  locator.hidden=!found||found.done||!!selected||tool!==0
+  if(locator.hidden)return
+  const locked=found.place==='wardrobe'&&!wardrobeAccessible()
+  const pt=screen(locked?world(lighting.wardrobeLabel):world(found.p,found.height))
+  const size=locked?38:T.MathUtils.clamp(found.r*found.scale*innerWidth/(camera.right-camera.left)*2.4,32,100)
+  locator.style.width=locator.style.height=size+'px'
+  locator.style.left=pt.x+'px'
+  locator.style.top=pt.y+'px'
+  locator.classList.toggle('below',pt.y<size/2+56)
+  const name=locked?'Открой шкаф · '+found.title:found.title+' → '+types[found.key][1]
+  if(tag.textContent!==name)tag.textContent=name
+  const margin=tag.offsetWidth/2+6
+  tag.style.marginLeft=(T.MathUtils.clamp(pt.x,margin,innerWidth-margin)-pt.x)+'px'
+}
+function findItem(list){
+  if(press||selected||toolBusy())return
+  const pool=list.filter(it=>!it.done)
+  if(!pool.length)return
+  const it=pool.find(o=>items.indexOf(o)>lastFound)||pool[0]
+  toggleTasks(false)
+  selectTool(0)
+  fit()
+  found=it
+  lastFound=items.indexOf(it)
+  chargeSearch(()=>audio.play('time'))
+  audio.play('select')
+  save()
+  draw()
+}
+function mark(obj,title,ms=0){
+  if(obj&&!hints)return
+  clearTimeout(markerTimer)
+  markerTimer=null
+  target=obj
+  marker.hidden=!obj
+  if(!obj)return
+  marker.textContent=title
+  draw()
+  if(ms)markerTimer=setTimeout(()=>mark(null),ms)
+}
+function sparkle(p){
+  const at=screen(world(p))
+  for(let i=0;i<8;i++){
+    const star=document.createElement('i')
+    star.style.left=at.x-10+'px';star.style.top=at.y-12+'px'
+    star.textContent='✦'
+    $('#burst').append(star)
+    const a=i*PI/4,r=32+23*Math.random()
+    star.animate([{transform:'scale(.25)'},{opacity:1,offset:.55},
+      {transform:'translate('+r*Math.cos(a)+'px,'+(r*Math.sin(a)-15)+'px) scale(.6)',opacity:0}],
+      {duration:680,easing:'ease-out'}).onfinish=()=>star.remove()
+  }
+}
+function playAt(name,p,material){
+  const pan=T.MathUtils.clamp(screen(world(p)).x/innerWidth*2-1,-.78,.78)
+  audio.play(name,material,pan)
+}
+function notice(message='',time=2000){
+  clearTimeout(noticeTimer)
+  if(!hints){hint.textContent='';return}
+  hint.textContent=message||(selected?selected.title+' в руке · Отпустите над подсвеченной секцией':tools[tool][1])
+  if(message)noticeTimer=setTimeout(()=>notice(),time)
+}
+function dialog(title,body,ok,action,cancel='Отмена'){
+  modal.querySelector('h2').textContent=title
+  modal.querySelector('div').innerHTML=body
+  $('#cancel').hidden=!action
+  $('#cancel').textContent=cancel
+  $('#ok').textContent=ok
+  $('#ok').onclick=()=>{modal.close();action?.()}
+  $('#cancel').onclick=()=>modal.close()
+  modal.showModal()
+}
+let resetting=false
+function reset(){
+  resetting=true
+  try{localStorage.removeItem(storageKey)}catch{}
+  try{sessionStorage.setItem('cleaner.restart',current.id)}catch{}
+  location.reload()
+}
+function save(){
+  if(resetting||!current)return
+  try{
+    localStorage.setItem(storageKey,JSON.stringify({
+      version:kitchen?7:5,evening,timer:saveTimer(),opened,
+      furniture:kitchen?Object.fromEntries(props.filter(o=>o.move).map(o=>[o.kind,o.open])):undefined,
+      found:found&&!found.done?items.indexOf(found):-1,
+      items:items.map(it=>it.slot?slots.indexOf(it.slot):[it.origin.x,it.origin.z,it.angle,it.origin.y,it.scale,it.place,it.pose]),
+      games:items.filter(it=>it.key==='game').map(it=>it.level),
+      tasks:[...jobs,...plants].map(j=>!!j.done),sound:audio.enabled,
+      lamp:lighting.lamp.light.visible,
+      pillows:items.filter(it=>it.key==='pillow').map(it=>!!it.straight)
+    }))
+  }catch{}
+}
+function wardrobeAccessible(){
+  return opened&&doors[0].progress>=.999
+}
+function setDoors(open,animate=true){
+  if(open===opened)return
+  if(animate)playAt(open?'open':'close',doors[0].p)
+  opened=open
+  const initial=doors[0].progress||0
+  const move=(_,u)=>{
+    const f=T.MathUtils.lerp(initial,open?1:0,u)
+    doors.forEach(door=>{
+      door.progress=f
+      // The hinge stays fixed at the front corner throughout the swing.
+      door.p.rotation.y=door.s*PI*.5*f
+      if(!door.panels){
+        door.panels=door.p.children.slice(0,door.width?undefined:2)
+        for(const panel of door.panels){
+          panel.material=panel.material.clone()
+          panel.material.transparent=true
+        }
+        const outline=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(door.width||.963,door.height||3.532,.111)),new T.LineBasicMaterial({color:'#9c6036',transparent:true,opacity:.46}))
+        outline.position.x=-door.s*(door.width/2||.486)
+        // The decorative outline must not intercept taps on adjacent shelves.
+        outline.raycast=()=>{}
+        door.p.add(outline)
+        door.outline=outline
+      }
+      const reveal=T.MathUtils.smoothstep(f,.3,.92)
+      door.outline.visible=reveal>.1
+      door.panels.forEach((panel,i)=>{
+          panel.material.opacity=1-reveal*(door.width?(i>1?.75:.913):(i?.955:.9))
+        panel.material.depthWrite=reveal===0
+        panel.castShadow=reveal<.7
+      })
+    })
+    draw(true)
+  }
+  if(animate)tween(doors,530*Math.abs(initial-Number(open))||1,move)
+  else move(1,1)
+}
+function drawerLocked(it){
+  return it.dest==='cutlery'&&(!drawer.open||drawer.progress<1)
+}
+function toggleProp(obj){
+  if(obj.move){
+    obj.open=!obj.open
+    const start=obj.progress,end=Number(obj.open)
+    playAt(obj.open?'open':'close',obj.front)
+    tween(obj,420*Math.abs(end-start)||1,(_,u)=>{
+      obj.progress=T.MathUtils.lerp(start,end,u)
+      obj.move(obj.progress)
+      draw(true)
+    })
+    notice(obj.kind==='drawer'?(obj.open?'Ящик открыт':'Ящик закрыт'):(obj.open?'Тумба открыта':'Тумба закрыта'))
+    save()
+    return
+  }
+  if(obj.kind==='lamp'){
+    obj.light.visible=!obj.light.visible
+    obj.shade.emissiveIntensity=obj.light.visible?(evening?1.16:.28):0
+    notice(obj.name+(obj.light.visible?' включён':' выключен'))
+  }else{
+    obj.straight=!obj.straight
+    const start=obj.p.rotation.y
+    tween(obj,380,(t,u)=>{
+      obj.p.rotation.y=T.MathUtils.lerp(start,obj.straight?0:-obj.s*.18,u)
+      obj.p.position.y=.155+.16*Math.sin(t*PI)
+      draw(true)
+    })
+    notice(obj.straight?'Подушка стоит ровно':'Подушка лежит под углом')
+  }
+  playAt(obj.kind==='lamp'?'switch':'pillow',obj.p);save();draw()
+}
+function putAway(it,slot){
+  it.done=true;it.slot=slot
+  it.blob.visible=false
+  const {p,key,i}=it
+  slot.p.add(p)
+  p.rotation.set(0,0,0)
+  if(kitchen){shelve(it);draw();return}
+  if(key==='pillow'){
+    it.s=i===0?-1:1
+    it.kind='pillow'
+    p.position.set(it.s*1.38,.155,-.307)
+    p.rotation.set(PI/2-.27,it.straight?0:-it.s*.18,0)
+    p.scale.setScalar(1)
+    props.push(it)
+  }else if(key==='picture'||key==='poster'){
+    p.position.set(0,0,-.063)
+    p.rotation.x=PI/2
+    p.scale.setScalar(1/.695)
+  }else if(key==='game'){
+    it.level??=items.filter(other=>other!==it&&other.slot===slot).length
+    p.position.set(-.221,-.49+.202*it.level,-.355)
+    p.scale.setScalar(.797)
+  }else if(key==='figure'){
+    p.position.set((i%5-2)*.452,i<5?-.419:-.347,i<5?-.18:-.578)
+    p.rotation.y=.33
+    p.scale.setScalar(1)
+  }else if(it.dest==='top'){
+    const x={camera:-.962,clock:.906,binoculars:-.196}[key]
+    p.position.set(x,-.32,key==='binoculars'?.104:.009)
+    p.rotation.y=.44
+    p.scale.setScalar(key==='camera'?1.26:key==='clock'?1.21:1)
+  }else if(key==='globe'){
+    p.position.set(.596,-.369,0)
+    p.scale.setScalar(1)
+  }else if(key==='book'){
+    p.position.set(-.398+i*.176,-.012,-.32)
+    p.rotation.set(PI/2,PI/2,0,'YXZ')
+    p.scale.setScalar(.87)
+  }else if(key==='socks'||key==='linen'){
+    const socks=key==='socks'
+    p.position.set(socks?(i-1.5)*.367:(i-1)*.485,-.31,-.265)
+    p.scale.setScalar(socks?.585:.67)
+  }else if(it.dest==='shirt'){
+    const right=key==='wear'||key==='sweater'
+    const row={wear:i,cap:4,shorts:1,shirt:i+2,jeans:0,sweater:2}[key]
+    p.position.set(right?.53:-.56,[.276,.973,1.706,2.432,3.159][row]-2.018,-.431)
+    p.scale.setScalar(right?.71:.665)
+  }else if(it.dest==='desk'){
+    const [x,z,s]=key==='sketch'?[.257,-.294,.78]:key==='pencils'?[-.456,-.366,.87]:
+      [[-.454,.035,.72],[-.408,.453,.69],[.509,.112,.81]][i]
+    p.position.set(x,.002,z)
+    p.rotation.y=key==='sketch'?-.08:.06
+    p.scale.setScalar(s)
+  }else{
+    const n=i+(['vehicle','sport'].includes(key)?2:0)
+    const back=n>=3
+    p.position.set((n%3-1)*.404,back?-.345:-.488,back?-.754:-.365)
+    p.rotation.y=it.dest==='car'?.06:.29
+    p.scale.setScalar(it.dest==='plush'?.56:it.dest==='car'?.533:.674)
+  }
+  draw()
+}
+function finishJob(j,animate=false){
+  j.done=true
+  function step(t){
+    if(j.leaves){
+      const rise=Math.max(0,(t-.33)/.67)
+      const scale=rise+Math.sin(PI*rise)*.77
+      j.leaves.scale.set(1+.18*scale,1+.13*scale,1+.18*scale)
+      j.leaves.rotation.z=.087*Math.sin(4*PI*rise)*(1-rise)
+    }else{
+      const remaining=1-Math.min(1,t*1.29)
+      j.p.material.opacity=remaining
+      if(j.tool===3)j.p.scale.setScalar(j.size*remaining)
+      j.p.visible=t<1
+    }
+    draw(!!j.leaves&&t===1)
+  }
+  if(!animate){step(1);return}
+  const duration=j.leaves?1230:960
+  playAt(j.leaves?'water':['','mop','cloth','vacuum'][j.tool],j.p)
+  useTool(tool,()=>screen(world(j.p,j.leaves?1.12:0)),duration,step,()=>sparkle(j.p))
+}
+function readSave(card){
+  let data
+  try{data=JSON.parse(localStorage.getItem(card.storage))}catch{}
+  // Earlier kitchen saves ended with the two watering tasks.
+  if(card.id==='kitchen'&&data?.tasks?.length===13){
+    data.tasks=data.tasks.slice(0,-2)
+    data.needsShelfLayout=true
+  }
+  // Keep completed categories across the replacement of water, sugar and salt.
+  // Loose objects get new safe positions because the cabinet and shelves moved.
+  if(card.id==='kitchen'&&data?.items?.length===65&&data.version<=6){
+    const old=data.items
+    const collected=old.every(Number.isInteger)
+    const order=[...old.slice(0,48),...Array(7).fill(collected?0:null),...old.slice(52,57),...old.slice(61)]
+    data.items=order.map(value=>Number.isInteger(value)?0:null)
+    const i=data.found
+    data.found=i<48?i:i>=52&&i<57?i+3:i>=61?i-1:-1
+    data.needsShelfLayout=data.legacyKitchen=true
+  }
+  return data
+}
+function restore(){
+  const data=readSave(current)
+  if(!data||data.tasks?.length!==jobs.length+plants.length)return
+  // Older rooms stored slot indices and had two cameras, two clocks and two cups.
+  if(!data.version&&data.items?.length===17){
+    const first={plush:6,car:8,ball:10,shirt:12,book:14}
+    data.items=items.map(it=>{
+      if(it.i>1&&it.key!=='book')return null
+      const old=data.items[first[it.key]+it.i]
+      if(typeof old!=='number')return null
+      const options=slots.filter(s=>s.key===it.dest)
+      return slots.indexOf(options[it.key==='book'?old:0])
+    })
+    data.pillows=[]
+  }
+  if(({2:22,3:30,4:56})[data.version]===data.items?.length&&data.items){
+    // Preserve completed work, including the socks that formerly went in the wardrobe.
+    data.items=items.map((it,i)=>{
+      if(typeof data.items[i]!=='number')return null
+      return it.key==='socks'?slots.findIndex(s=>s.key==='socks'):data.items[i]
+    })
+    data.opened=true
+    data.timer=null
+  }
+  if(data.items?.length!==items.length)return
+  if(kitchen)for(const obj of props){
+    if(!obj.move)continue
+    obj.open=data.furniture?.[obj.kind]??obj.open
+    obj.progress=Number(obj.open)
+    obj.move(obj.progress)
+  }
+  evening=!!data.evening
+  items.forEach((it,i)=>{
+    let dest=data.items[i]
+    if(data.legacyKitchen&&Number.isInteger(dest))dest=slots.findIndex(slot=>slot.key===it.dest)
+    if(Array.isArray(dest)){
+      const [x,z,a,y,scale,place,pose]=dest
+      it.pose=pose
+      it.p.rotation.y=it.angle=a
+      it.place=place;it.scale=scale;it.p.scale.setScalar(scale)
+      it.origin.set(x,y,z);it.p.position.copy(it.origin)
+    }else if(slots[dest]?.key===it.dest){
+      if(it.key==='pillow')it.straight=!!data.pillows?.[it.i]
+      if(it.key==='game')it.level=data.games?.[it.i]
+      putAway(it,slots[dest])
+    }
+  })
+  ;[...jobs,...plants].forEach((job,i)=>{if(data.tasks[i])finishJob(job)})
+  const lamp=props.find(p=>p.kind==='lamp')
+  lamp.light.visible=data.lamp!==false;lamp.shade.emissiveIntensity=lamp.light.visible?.28:0
+  if(!initialized)audio.enable(data.sound!==false)
+  if(data.version>=5&&items[data.found]&&!items[data.found].done){
+    found=items[data.found]
+    lastFound=data.found
+  }
+  return {timer:data.timer,opened:data.opened,needsShelfLayout:data.needsShelfLayout}
+}
+
+function makeGroups(){
+ const sorting=kitchen?kitchenGroups.map(([key,name])=>[key==='plates'?'Тарелки':name,items.filter(i=>i.dest===key),0]):[
+ ['Мягкие игрушки',items.filter(i=>i.dest==='plush'),0],
+ ['Мячи и транспорт',items.filter(i=>['ball','car'].includes(i.dest)),0],
+ ['Фигурки в ящик',items.filter(i=>i.key==='figure'),0],
+ ['Игры на полку',items.filter(i=>i.key==='game'),0],
+ ['Оптика и часы',items.filter(i=>i.dest==='top'),0],
+ ['Подушки на диван',items.filter(i=>i.key==='pillow'),0],
+ ['Повесить картины',items.filter(i=>['picture','poster'].includes(i.key)),0],
+ ['Книги и глобус',items.filter(i=>['book','globe'].includes(i.key)),0],
+ ['Одежда в шкаф',items.filter(i=>i.dest==='shirt'),0],
+ ['Бельё в тумбочку',items.filter(i=>i.dest==='linen'),0],
+ ['Носки в тумбочку',items.filter(i=>i.dest==='socks'),0],
+ ['Для рисования',items.filter(i=>i.dest==='desk'),0],
+ ]
+ return [...sorting,
+ ['Вымыть пол',jobs.filter(j=>j.tool===1),1,'Пол'],
+ [kitchen?'Протереть столешницу':'Протереть стол',jobs.filter(j=>j.name==='Стол'),2,'Стол'],
+ ['Вымыть окно',jobs.filter(j=>j.name==='Стекло'),2,'Окно'],
+ ['Пропылесосить',jobs.filter(j=>j.tool===3),3,'Ковёр'],
+ ...(plants.length?[['Полить растения',plants,4]]:[])
+]
+}
+function progress(win=false){
+  const all=[...items,...jobs,...plants]
+  const n=all.filter(j=>j.done).length
+  const percent=Math.round(n*100/all.length)+'%'
+  $('#fill').style.width=percent
+  $('#percent').textContent=percent
+  const sorted=items.filter(it=>it.done).length
+  const finished=sorted===items.length
+  $('#itemCount').textContent='Вещи '+sorted+'/'+items.length
+  finder.disabled=finished
+  finder.querySelector('span').textContent=finished?'Все вещи на месте':'Найти вещь'
+  finder.title=finished?'Все вещи собраны':'Показать одну вещь · штраф 30 секунд'
+  if(finished&&n<all.length)$('#itemCount').textContent='Уборка '+(n-sorted)+'/'+(all.length-sorted)
+  $('#tasks').replaceChildren()
+  groups.forEach(([name,list,t,s])=>{
+    const done=list.filter(j=>j.done).length
+    const paid=t===0&&done<list.length
+    const fee=paid?'<em>+30 с</em>':''
+    const b=button('#tasks',paid?'Найти · '+name+' (+30 с)':name,'<i>'+(done===list.length?'✓':'')+'</i>'+name+'<b>'+done+'/'+list.length+'</b>'+fee,()=>{
+      const obj=list.find(j=>!j.done)
+      if(!obj)return
+      if(paid){findItem(list);return}
+      toggleTasks(false);selectTool(t,s);fit()
+      mark({p:obj.p,height:t===4?1.5:0},obj.name||'Полить',2800)
+    })
+    b.disabled=done===list.length
+    b.classList.toggle('done',b.disabled)
+  })
+  if(n===all.length){
+    const message=kitchen?'На кухне порядок!':'В гостиной порядок!'
+    notice(message,60000)
+    if(win){
+      audio.play('win')
+      winDelay=setTimeout(()=>dialog(message,timerResult(),'Играть снова',reset,'Осмотреть'),1450)
+    }
+  }
+}
+function complete(){
+  if(found?.done)found=null
+  if(items.every(it=>it.done))finishTimer()
+  mark(null);save();progress(true);draw()
+}
+function toggleTasks(open){
+  $('#tasks').hidden=!open
+  $('#summary').setAttribute('aria-expanded',String(open))
+}
+function button(selector,title,html,fn,cls=''){
+  const b=document.createElement('button')
+  if(selector==='#actions'||selector==='#view')b.title=title
+  b.setAttribute('aria-label',title);b.className=cls;b.innerHTML=html;b.onclick=fn
+  $(selector).append(b)
+  return b
+}
+function fit(){
+  zoom=1;yaw=.67;offset.set(0,0);resize()
+}
+function changeView(value,angle=0){
+  zoom=T.MathUtils.clamp(zoom*value,.83,2.65)
+  yaw=T.MathUtils.clamp(yaw+angle,.225,1.298)
+  if(zoom<=1)offset.set(0,0)
+  resize()
+}
+function setup(){
+  finder.onclick=()=>findItem(items)
+  setEvening(evening,false)
+  document.querySelectorAll('#daylight button').forEach((b,i)=>b.onclick=()=>{
+    if(evening===!!i)return
+    setEvening(!!i);save();audio.play('select')
+  })
+  tick()
+  setInterval(tick,1000)
+  document.addEventListener('visibilitychange',tick)
+  // A fast flick can suppress the next synthetic click on mobile.
+  const summary=$('#summary')
+  summary.onpointerup=e=>{
+    if(e.pointerType==='touch'&&e.isPrimary)toggleTasks($('#tasks').hidden)
+  }
+  summary.onclick=e=>{
+    if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)toggleTasks($('#tasks').hidden)
+  }
+  button('#actions','Как играть',icons.help,()=>{
+    dialog('Как играть',`
+      <label class="setting">Показывать подсказки<input type="checkbox" id="hints" role="switch"></label>
+      <details class="mix"><summary>Громкость звука</summary>
+        <label>Эффекты<input data-channel="effects" type="range" min="0" max="100"></label>
+        <label>Природа<input data-channel="nature" type="range" min="0" max="100"></label>
+        <label>Дождь<input data-channel="rain" type="range" min="0" max="100"></label>
+        <label>Музыка<input data-channel="music" type="range" min="0" max="100"></label>
+      </details>
+      <small class="music-credit"><a href="https://www.scottbuckley.com.au/library/meanwhile/" target="_blank" rel="noopener noreferrer">Meanwhile</a> by Scott Buckley · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br>www.scottbuckley.com.au · Фрагмент, обработан для повтора.</small>
+      <p><b>Поиск.</b> Нажмите «Найти вещь» или выберите категорию с отметкой «+30 с» в списке задач. Кольцо покажет вещь, а подпись подскажет, куда её убрать. Каждый поиск добавляет 30 секунд к результату.</p>
+      <p><b>Ошибки.</b> Если отпустить вещь над чужой секцией, к времени добавится 7 секунд. На пол можно бросать без штрафа.</p>
+      <p><b>Сборка.</b> Отсчёт начинается с первого поиска или поднятия вещи. Нажмите на таймер, чтобы выбрать лимит. При обратном отсчёте штраф вычитается из оставшегося времени. После сигнала можно продолжать.</p>
+      <p><b>Разберите вещи.</b> Зажмите вещь и перетащите её на место. ${kitchen?'Поставьте тарелки в сушилку у мойки, а кастрюли на полку под специями. Сковородки поставьте в отсек рядом с холодильником. Сыр, молоко и яйца уберите в холодильник. Открывайте и закрывайте его нажатием руки.':'Загляните в шкаф и на полки. Принадлежности для рисования положите на стол, глобус поставьте на книжный шкаф.'}</p>
+      <p><b>Наведите чистоту.</b> Выберите инструмент и проведите по грязи или нажмите на пятно. ${kitchen?'Проверьте полки — часть вещей стоит не на своих местах.':'Лейкой полейте растения.'} Список задач открывается по нажатию на название комнаты.</p>
+      ${kitchen?'<p>Под мойкой есть полка для тряпок и губок. Фрукты и овощи положите в разные деревянные ящики. Нажмите на «Приборы», чтобы открыть или закрыть ящик. Вилки и ложки можно положить только в открытый ящик. Дверца под сушилкой тоже открывается нажатием. Ножи повесьте на магнитную планку под светильником рядом с окном.</p>':`<p>Часы, бинокль и фотоаппарат поставьте на верхнюю полку. Нажмите на часы на полке, чтобы увидеть точное время. Картины повесьте на крючки у окна и над стеллажом.</p>
+      <p><b>Тумбочка у дивана.</b> На верхнюю полку сложите бельё, на нижнюю — носки. Остальную одежду уберите в большой шкаф. Открывайте и закрывайте дверцы нажатием руки.</p>
+      <p>Рукой можно поправить подушки и включить торшер.</p>`}
+      <p>Домик возвращает к выбору комнаты и останавливает таймер. Колесо меняет масштаб. Клавиши 1–${kitchen?4:5} выбирают инструмент, Esc отменяет выбор.</p>`,'Понятно')
+    const toggle=$('#hints')
+    for(const slider of modal.querySelectorAll('[data-channel]')){
+      const id=slider.dataset.channel
+      slider.value=audio.levels[id]
+      slider.oninput=()=>audio.volume(id,slider.valueAsNumber)
+      slider.onchange=()=>{if(id==='effects')audio.play('select')}
+    }
+    toggle.checked=hints
+    toggle.onchange=()=>{
+      hints=toggle.checked
+      try{localStorage.setItem(hintsKey,String(hints))}catch{}
+      mark(null);notice()
+    }
+  },'round')
+  const mute=button('#actions','Звук',audio.enabled?icons.sound:icons.mute,()=>{
+    audio.enable(!audio.enabled);mute.innerHTML=audio.enabled?icons.sound:icons.mute
+    mute.setAttribute('aria-pressed',audio.enabled);save();audio.play('select')
+  },'round')
+  mute.setAttribute('aria-pressed',audio.enabled)
+  const home=button('#actions','Выбор комнаты','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M2 11 12 3l10 8m-17-2v12h5v-7h4v7h5V9"/></svg>',showMenu,'round')
+  home.id='rooms'
+  home.onpointerup=e=>{
+    if(e.pointerType==='touch'&&e.isPrimary&&document.elementFromPoint(e.clientX,e.clientY)===home)showMenu()
+  }
+  button('#actions','Начать заново',icons.reset,()=>dialog('Начать заново?','<p>Вещи снова окажутся в разных местах комнаты, а прогресс уборки сбросится.</p>','Заново',reset),'round')
+  for(const [name,icon,fn] of [
+    ['Повернуть влево','left',()=>changeView(1,-.16)],['Отдалить','minus',()=>changeView(.83)],
+    ['Вся комната','fit',fit],['Приблизить','plus',()=>changeView(1.2)],['Повернуть вправо','right',()=>changeView(1,.16)]
+  ])button('#view',name,icons[icon],fn)
+  tools.forEach(([name,,svg],i)=>button('#tools',name,'<small>'+(i+1)+'</small>'+svg+name,()=>selectTool(i),'tool'))
+}
+function selectTool(i,choice=''){
+  if(i===4&&!plants.length)return
+  cancel()
+  if(tool!==i||surface!==choice)audio.play('select')
+  tool=i;surface=choice
+  releasePointer(tool)
+  document.querySelectorAll('.tool').forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+  choices.replaceChildren()
+  if(i>0&&i<4){
+    for(const [name,n] of [['Пол',1],['Стол',2],['Окно',2],['Ковёр',3]]){
+      const b=button('#choices',name,name,()=>selectTool(n,name))
+      const active=n===tool&&(!choice||name===choice)
+      b.classList.toggle('chosen',active)
+      b.setAttribute('aria-pressed',active)
+    }
+  }
+  notice()
+}
+
+function clearHold(e){
+  selected=null;press=null;mark(null)
+  for(const slot of slots){
+    slot.glow.visible=false
+    slot.glow.material.opacity=.49
+  }
+  releasePointer(tool,e)
+  notice();draw()
+}
+function cancel(){
+  const it=selected
+  clearHold()
+  if(it)land(it)
+}
+
+// Keep the model in the camera plane while dragging. It clears the furniture,
+// and its final approach runs in the coordinate system of the chosen shelf.
+function carry(it){
+  const pos=it.pointer
+  const lift=it.lift
+  const units=(camera.right-camera.left)/innerWidth
+  const above=pos.touch?53:34
+  const point=vec(pos.x/innerWidth*2-1,1-(pos.y-above*lift)/innerHeight*2,0)
+  const depth=it.origin.clone().project(camera).z
+  point.z=depth-.18*lift
+  point.unproject(camera)
+  const size=it.scale+lift*(1-it.scale+T.MathUtils.clamp(42*units,.38,1.05))
+  point.y-=itemHeight(it)*size
+  it.p.position.copy(it.origin).lerp(point,lift)
+  it.p.rotation.set(-.14*lift,it.angle+.22*lift,.12*lift)
+  it.p.scale.setScalar(size)
+  it.blob.material.opacity=.44*(1-lift)
+  draw()
+}
+function pointerPos(e){
+  return {x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'}
+}
+function pick(it,e){
+  startTimer()
+  stop(it)
+  selected=it
+  it.visual.traverse(child=>{if(child.isMesh)child.castShadow=false})
+  draw(true)
+  it.pointer=pointerPos(e)
+  it.blob.visible=true
+  if(it.blob.parent!==scene)scene.attach(it.blob)
+  it.blob.position.copy(it.origin)
+  it.blob.position.y+=.002
+  pointerTool(0,true);follow(e)
+  tween(it,215,t=>{
+    it.lift=1-Math.pow(1-t,3)
+    carry(it)
+  })
+  if(drawerLocked(it)){
+    mark({p:drawer.slot.tag},'Откройте ящик')
+    playAt('pick',it.p,it.key);notice('Нажмите на «Приборы», чтобы открыть ящик')
+    return
+  }
+  if(it.dest===doorKey&&!wardrobeAccessible()){
+    mark({p:lighting.wardrobeLabel,height:0},kitchen?'Откройте холодильник':'Откройте шкаф')
+    playAt('pick',it.p,it.key);notice(kitchen?'Сначала откройте холодильник':'Сначала откройте шкаф нажатием на дверцы')
+    return
+  }
+  const matches=slots.filter(s=>s.key===it.dest)
+  for(const s of matches)s.glow.visible=hints||it===found
+  mark({p:matches.at(-1).p,height:matches[0].h/2},types[it.key][1])
+  playAt('pick',it.p,it.key);notice()
+}
+// Rotate the model independently of its shadow, then rest it on its lowest point.
+function poseItem(it,pose){
+  if(!kitchen&&it.key!=='figure'&&it.key!=='plush')return
+  const m=it.visual
+  it.pose=pose
+  m.removeFromParent()
+  m.position.set(0,0,0)
+  m.rotation.set(pose===3?-PI/2:0,0,[0,PI/2,-PI/2,0,PI][pose])
+  if(kitchen&&pose===0){
+    it.height=it.uprightHeight
+    it.p.add(m)
+    return
+  }
+  const bounds=new T.Box3().setFromObject(m,true)
+  bounds.getCenter(m.position).negate()
+  m.position.y=-bounds.min.y
+  it.height=(bounds.max.y-bounds.min.y)/2
+  it.p.add(m)
+}
+function kitchenPose(it){
+  // Flat objects can turn over, but shouldn't balance on a thin edge.
+  if(['plates','clean','knives','cutlery','pans'].includes(it.key))return Math.random()<.42?4:0
+  if(it.key==='fridge'&&it.i!==0)return 0
+  if(it.key==='veg'||it.key==='fruit')return Math.random()<.23?3:0
+  if(it.key==='pots'||it.key==='cups')return Math.random()<.52?3:it.key==='cups'&&Math.random()<.46?4:0
+  const options=it.key==='fridge'?[0,0,1,2,3]:[0,0,1,2,3,4,4]
+  return options[Math.floor(Math.random()*options.length)]
+}
+function scatterPoses(){
+  const poses=[1,2,3,4,0]
+  for(const it of items){
+    if(it.done)continue
+    if(kitchen){
+      it.uprightHeight=it.height
+      if(it.place==='floor'||it.place==='counter')poseItem(it,it.pose??kitchenPose(it))
+      continue
+    }
+    if(!['figure','plush'].includes(it.key))continue
+    if(it.pose!=null){poseItem(it,it.pose);continue}
+    if(it.place==='floor'||it.place==='sofa'){
+      if(!poses.length)poses.push(1,2,3,4,0)
+      poseItem(it,poses.splice(Math.floor(Math.random()*poses.length),1)[0])
+    }else poseItem(it,Math.random()<.25?4:0)
+  }
+}
+function floorTarget(it,at){
+  if(Math.abs(at.x)>5.55||Math.abs(at.z)>4.65)return null
+  const other=items.filter(o=>o!==it&&!o.done&&o.place==='floor')
+  let fallback=null,best=Infinity
+  for(let ring=0;ring<=32;ring++){
+    const radius=ring*.135,samples=Math.max(1,ring*6)
+    for(let j=0;j<samples;j++){
+      const a=j*2*PI/samples
+      const x=at.x+Math.cos(a)*radius,z=at.z+Math.sin(a)*radius
+      if(!(kitchen?kitchenFits:fits)(x,z,it.r))continue
+      let clearance=2
+      for(const o of other){
+        const d=Math.hypot(x-o.origin.x,z-o.origin.z)/(it.r+o.r)
+        clearance=Math.min(clearance,d)
+        if(clearance<.69)break
+      }
+      if(clearance>=1.02)return {x,z}
+      const score=radius+(1-clearance)*4
+      if(clearance>=.69&&score<best){fallback={x,z};best=score}
+    }
+    if(fallback&&radius>=best)return fallback
+  }
+  return fallback
+}
+function land(it,slot=null,short=false,thrown=false){
+  stop(it)
+  const m=it.visual,from=m.position.clone(),turn=m.quaternion.clone()
+  if(slot&&it.pose)poseItem(it,0)
+  if(thrown)poseItem(it,kitchen?kitchenPose(it):1+Math.floor(Math.random()*4))
+  const to=m.position.clone(),finalTurn=m.quaternion.clone()
+  const p=it.p
+  const start=p.position.clone(),rot=p.quaternion.clone(),scale=p.scale.x
+  if(slot){
+    putAway(it,slot)
+    slot.p.worldToLocal(start)
+    rot.premultiply(slot.p.getWorldQuaternion(new T.Quaternion()).invert())
+  }else{
+    p.position.copy(it.origin)
+    p.rotation.set(0,it.angle,0)
+    p.scale.setScalar(it.scale)
+    it.blob.position.copy(it.origin)
+    it.blob.position.y+=.002
+    it.blob.visible=true
+  }
+  const end=p.position.clone(),endRot=p.quaternion.clone(),endSize=p.scale.x
+  tween(it,thrown?490:short?300:slot?320:385,(t,u)=>{
+    if(thrown){
+      const t1=Math.min(t/.76,1)
+      u=t1*t1
+    }
+    m.position.lerpVectors(from,to,u)
+    m.quaternion.slerpQuaternions(turn,finalTurn,u)
+    const bounce=Math.sin(t*PI)
+    p.position.lerpVectors(start,end,u)
+    p.position.y+=thrown?(t<.76?.42*Math.sin(t/.76*PI):.096*Math.sin((t-.76)/.24*PI)):(short?.34:slot&&it.key==='figure'?.69:.18)*bounce
+    p.quaternion.slerpQuaternions(rot,endRot,u)
+    p.scale.setScalar(T.MathUtils.lerp(scale,endSize,u)+(short?.15:0)*bounce)
+    if(!slot)it.blob.material.opacity=.44*u
+    draw()
+  },()=>{
+    it.visual.traverse(child=>{if(child.isMesh)child.castShadow=true})
+    draw(true)
+    playAt('place',p,it.key)
+    if(slot)sparkle(p)
+  })
+}
+function point(e){
+  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
+}
+function near(e,list,center,minRadius,units){
+  const scale=innerWidth/(camera.right-camera.left)
+  const pos=new T.Vector2(e.clientX,e.clientY)
+  let closest=null,best=Math.max(e.pointerType==='touch'?24:minRadius,scale*units)
+  for(const obj of list){
+    if(obj.done)continue
+    const d=screen(center(obj)).distanceTo(pos)
+    if(d<best){best=d;closest=obj}
+  }
+  return closest
+}
+const itemHeight=it=>it.height
+function itemAt(e){
+  const loose=items.filter(it=>!it.done&&(wardrobeAccessible()||it.place!=='wardrobe'))
+  const centre=it=>world(it.p,itemHeight(it))
+  if(found&&loose.includes(found)&&near(e,[found],centre,17,.29))return found
+  return near(e,loose,centre,12,.21)||intersect(loose)||near(e,loose,centre,17,.405)
+}
+function slotAt(e){
+  const tag=slots.find(s=>s.tag&&ray.intersectObject(s.tag,false).length)
+  if(tag)return tag
+  const intersection=ray.intersectObjects(slots.map(s=>s.hit),false)[0]
+  return slots.find(s=>s.hit===intersection?.object)||near(e,slots,s=>world(s.p),15,.41)
+}
+function destination(e,it){
+  const slot=slotAt(e)
+  if(slot?.key===it.dest)return slot
+  if(kitchen){
+    const match=slots.find(s=>s.key===it.dest)
+    if(ray.intersectObject(match.hit,false).length)return match
+  }
+  if(slot&&(kitchen||slot.key==='socks'||slot.key==='linen'))return slot
+  // Also count the raised object's centre, especially when a finger obscures the drop point.
+  const at={clientX:e.clientX,clientY:e.clientY-(it.pointer.touch?53:34),pointerType:e.pointerType}
+  point(at)
+  const above=slotAt(at)
+  point(e)
+  return above?.key===it.dest?above:slot
+}
+function intersect(list){
+  const roots=list.map(o=>o.p)
+  let hit=ray.intersectObjects(roots,true).find(h=>h.object.visible&&h.object.material.visible)?.object
+  while(hit&&!roots.includes(hit))hit=hit.parent
+  return list.find(o=>o.p===hit)
+}
+function drop(e,moved){
+  const it=selected
+  clearHold(e)
+  if(!moved){
+    land(it,null,true)
+    if(it===alarm){showClock();return}
+    notice('Удерживайте кнопку и тяните вещь к секции')
+    return
+  }
+  const slot=destination(e,it)
+  if(slot&&slot.key===it.dest){
+    if(drawerLocked(it)){
+      land(it);audio.play('return');notice('Сначала откройте ящик «Приборы»')
+      return
+    }
+    if(it.dest===doorKey&&!wardrobeAccessible()){
+      land(it);audio.play('return')
+      notice(kitchen?'Сначала откройте холодильник':'Сначала откройте шкаф нажатием на дверцы')
+      return
+    }
+    land(it,slot)
+    notice(it.title+' на месте!')
+    complete()
+    return
+  }
+  const at=ray.ray.intersectPlane(ground,vec())
+  if(!slot&&at){
+    const landing=floorTarget(it,at)
+    if(landing){
+      const {x,z}=landing
+      it.scale=1;it.place='floor'
+      it.angle+=(Math.random()-.5)*1.6
+      it.origin.set(x,(kitchen?kitchenFloor:floorY)(x,z)+.008,z)
+      land(it,null,false,true);save();notice('Вещь осталась на полу');return
+    }
+  }
+  land(it)
+  // Proximity alone helps aim but is never a penalty.
+  if(slot&&(ray.intersectObject(slot.hit,false).length||slot.tag&&ray.intersectObject(slot.tag,false).length)){
+    chargeMistake(()=>audio.play('time'))
+    save()
+    const fee=document.createElement('b')
+    fee.textContent='+7 с'
+    fee.style.cssText='position:absolute;border-radius:14px;padding:5px 10px;color:white;background:#bd4325;left:'+Math.max(0,Math.min(innerWidth-60,e.clientX-25))+'px;top:'+Math.max(50,e.clientY-45)+'px'
+    $('#burst').append(fee)
+    fee.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)',offset:.65},{transform:'translateY(-40px)',opacity:0}],{duration:950}).onfinish=()=>fee.remove()
+  }
+  audio.play('return');notice('Подойдёт секция «'+types[it.key][1]+'»')
+}
+function scrub(e,feedback=false){
+  if(toolBusy())return
+  let job
+  if(tool===4){
+    const available=plants.filter(p=>!p.done)
+    job=intersect(available)||near(e,available,obj=>world(obj.p,1.24),21,.35)
+  }else{
+    const list=jobs.filter(j=>j.tool===tool&&(!surface||tool!==2||(surface==='Стол'?j.name==='Стол':j.name==='Стекло')))
+    job=near(e,list,j=>world(j.p),19,.476)
+  }
+  if(job){
+    finishJob(job,true)
+    notice(tool===4?'Растение полито!':tool===3?'Крошки собраны!':'Чисто!')
+    complete()
+  }else if(feedback){
+    const other=near(e,jobs,j=>world(j.p),16,.396)
+    if(other)notice('Выберите '+(other.tool===2?'тряпку для '+(other.name==='Стол'?'стола':'окна'):other.tool===3?'пылесос':'швабру'))
+    else if(tool===4)notice('Полейте растения в горшках')
+  }
+}
+canvas.addEventListener('pointerdown',e=>{
+  if(press||!e.isPrimary)return
+  if(toolBusy()){follow(e);return}
+  if(e.button===2){cancel();return}
+  if(e.button!==0)return
+  if(innerWidth<1000)toggleTasks(false)
+  canvas.setPointerCapture(e.pointerId)
+  point(e);follow(e)
+  let action='pan',obj=null
+  if(tool){
+    action='clean';scrub(e,true)
+  }else{
+    const reveal=found?.place==='wardrobe'&&!opened&&near(e,[{p:lighting.wardrobeLabel}],o=>world(o.p),22,.42)
+    const it=reveal?null:itemAt(e)
+    if(it){pick(it,e);action='drop'}
+    else if(alarm?.done&&(intersect([alarm])||screen(world(alarm.p,.37)).distanceTo(new T.Vector2(e.clientX,e.clientY))<20))action='clock'
+    else if(reveal||slotAt(e)?.key===doorKey||intersect(doors)||intersect([{p:lighting.wardrobeLabel}]))action='doors'
+    else if((obj=intersect(props)))action='prop'
+    else if((obj=near(e,jobs,j=>world(j.p),14,.372)))action='dirt'
+    else if(intersect(plants))action='plant'
+  }
+  press={id:e.pointerId,action,obj,x:e.clientX,y:e.clientY,moved:false,offset:offset.clone()}
+})
+canvas.addEventListener('pointermove',e=>{
+  if(!e.isPrimary)return
+  if(press&&!(e.buttons&1)){cancel();return}
+  follow(e)
+  if(toolBusy())return
+  point(e)
+  if(!press){
+    if(hints&&!found&&!tool&&!markerTimer){
+      const it=itemAt(e)
+      if(it&&target?.p!==it.p)mark({p:it.p,height:.53},it.title)
+      if(!it&&target)mark(null)
+    }
+    return
+  }
+  const dx=e.clientX-press.x,dy=e.clientY-press.y
+  if(Math.hypot(dx,dy)>5)press.moved=true
+  if(!press.moved)return
+  if(press.action==='clean')scrub(e)
+  else if(selected){
+    selected.pointer=pointerPos(e)
+    carry(selected)
+    if(hints){
+      const hover=destination(e,selected)
+      for(const s of slots)s.glow.material.opacity=s===hover?.8:.49
+    }
+  }else{
+    const scale=(camera.right-camera.left)/innerWidth
+    offset.set(T.MathUtils.clamp(press.offset.x-dx*scale,-6,6),T.MathUtils.clamp(press.offset.y+dy*scale,-5,5))
+    resize()
+  }
+})
+canvas.addEventListener('pointerup',e=>{
+  if(press?.id!==e.pointerId)return
+  point(e)
+  const {action,obj,moved}=press
+  press=null
+  if(action==='drop'&&selected)drop(e,moved)
+  else if(action==='clean')scrub(e)
+  else if(!moved){
+    if(action==='clock')showClock()
+    if(action==='prop')toggleProp(obj)
+    if(action==='doors'){setDoors(!opened);save();notice((kitchen?'Холодильник':'Шкаф')+(opened?' открыт':' закрыт'))}
+    if(action==='dirt')notice('Пригодится инструмент «'+tools[obj.tool][0]+'»')
+    if(action==='plant')notice('Для полива выберите лейку')
+  }
+})
+canvas.addEventListener('pointercancel',cancel)
+canvas.addEventListener('lostpointercapture',e=>{if(press?.id===e.pointerId)cancel()})
+addEventListener('blur',()=>{if(press)cancel()})
+canvas.addEventListener('pointerleave',()=>{
+  if(!press)follow(null)
+  if(!selected&&!markerTimer)mark(null)
+})
+canvas.addEventListener('contextmenu',e=>e.preventDefault())
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault()
+  const old=(camera.right-camera.left)/innerWidth
+  changeView(Math.exp(-e.deltaY*.0014))
+  if(zoom>1){
+    const delta=old-(camera.right-camera.left)/innerWidth
+    offset.x=T.MathUtils.clamp(offset.x+(e.clientX-innerWidth/2)*delta,-6,6)
+    offset.y=T.MathUtils.clamp(offset.y+(innerHeight/2-e.clientY)*delta,-5,5)
+    resize()
+  }
+},{passive:false})
+addEventListener('keydown',e=>{
+  if(!current||modal.open||e.ctrlKey||e.altKey||e.metaKey)return
+  if(e.key==='Escape')selectTool(0)
+  if(/^[1-5]$/.test(e.key))selectTool(Number(e.key)-1)
+  if(e.key==='0')fit()
+})
+addEventListener('resize',resize)
+let drawer
+const cards=[
+  {id:'living',title:'Гостиная',storage:'cleaner.livingRoom.1'},
+  {id:'kitchen',title:'Кухня',storage:'cleaner.kitchen.1'}
+]
+function updateCard(card){
+  const data=readSave(card)
+  let percent=card.state?.percent
+  if(!percent&&data?.items?.length===card.count&&Array.isArray(data.tasks)){
+    const n=data.items.filter(Number.isInteger).length+data.tasks.filter(Boolean).length
+    percent=Math.round(n*100/(card.count+data.tasks.length))+'%'
+  }
+  const status=percent==='100%'?'Готово ✓':percent&&percent!=='0%'?'Продолжить · '+percent:card.count+' предмет'+(card.count===64?'а':'ов')
+  $('#'+card.id+' small').textContent=status
+}
+function showMenu(){
+  if(!current||press||toolBusy())return
+  toggleTasks(false);follow(null);mark(null)
+  clearTimeout(winDelay)
+  suspendTimer();save()
+  current.state={timer:saveTimer(),opened,found,lastFound,evening,percent:$('#percent').textContent}
+  stop(lighting);stop(doors)
+  current.root.visible=false
+  updateCard(current)
+  $('#playfield').hidden=true
+  $('#lobby').hidden=false
+  document.body.classList.remove('evening')
+  readout.hidden=true
+  document.title='Cleaner'
+  $('#'+current.id).focus({preventScroll:true})
+  current=null
+}
+function enterRoom(card){
+  if(current)return
+  current=card
+  kitchen=card.id==='kitchen'
+  storageKey=card.storage
+  doorKey=kitchen?'fridge':'shirt'
+  createRoom(kitchen)
+  drawer=props.find(o=>o.kind==='drawer')
+  alarm=items.find(it=>it.key==='clock')
+  groups=makeGroups()
+  $('#lobby').hidden=true
+  $('#playfield').hidden=false
+  $('#roomTitle').textContent=card.title
+  document.title=card.title+' · Cleaner'
+  canvas.setAttribute('aria-label',card.title)
+  $('#daylight button:last-child').lastChild.textContent=kitchen?'Ночь':'Вечер'
+  opened=false;found=null;lastFound=-1;evening=false
+  const saved=card.state||restore()
+  if(kitchen&&(!saved||saved.needsShelfLayout))mixShelves(items,slots)
+  if(card.state)({found,lastFound,evening}=card.state)
+  else scatterPoses()
+  const open=saved?.opened??true
+  opened=!open
+  setDoors(open,false)
+  setupTimer(saved?.timer,items.some(it=>it.done),save,()=>audio.play('time'),kitchen)
+  if(!initialized){setup();initialized=true}
+  else setEvening(evening,false)
+  $('#tools .tool:last-child').hidden=!plants.length
+  selectTool(0);progress();fit();save();draw(true)
+}
+// Draw the illustrations with the same models and camera as the game.
+// Temporarily stage a tidy room without committing moves or touching saves.
+function preview(card){
+  kitchen=card.id==='kitchen'
+  card.root=createRoom(kitchen)
+  card.count=items.length
+  const img=$('#'+card.id+' canvas')
+  renderer.setSize(img.width,img.height,false)
+  frameRoom(img.width,img.height,12,17)
+  const transientProps=props.length
+  for(const it of items){
+    const matches=slots.filter(s=>s.key===it.dest)
+    const slot=matches[it.i%matches.length]
+    if(!slot)continue
+    putAway({...it,level:it.i},slot)
+  }
+  for(const job of jobs)job.p.visible=false
+  renderer.shadowMap.needsUpdate=true
+  renderer.render(scene,camera)
+  img.getContext('2d').drawImage(canvas,0,0)
+  props.length=transientProps
+  for(const it of items){
+    card.root.add(it.p)
+    it.p.position.copy(it.origin)
+    it.p.rotation.set(0,it.angle,0)
+    it.p.scale.setScalar(it.scale)
+    it.blob.visible=true
+  }
+  for(const job of jobs)job.p.visible=true
+  card.root.visible=false
+  updateCard(card)
+  $('#'+card.id).onclick=()=>enterRoom(card)
+}
+for(const card of cards)preview(card)
+try{
+  const restart=sessionStorage.getItem('cleaner.restart')
+  sessionStorage.removeItem('cleaner.restart')
+  const card=cards.find(c=>c.id===restart)
+  if(card)enterRoom(card)
+}catch{}
