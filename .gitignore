@@ -1,9 +1,6 @@
 # dependencies
 node_modules/
 
-# build output (npm run build)
-index.html
-
 # python
 __pycache__/
 *.pyc
