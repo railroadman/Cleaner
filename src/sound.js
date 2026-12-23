@@ -7,6 +7,7 @@ export class RoomSound{
   constructor(){
     this.levels={...defaults}
     this.enabled=true
+    this.spot='yard'
     try{
       const saved=JSON.parse(localStorage.getItem(preferences))
       for(const id in defaults){
@@ -56,8 +57,63 @@ export class RoomSound{
     this.rain()
     this.music().catch(error=>console.warn('Не удалось воспроизвести Meanwhile',error))
     this.nextBird=c.currentTime+1.2
+    this.garden()
     this.schedule()
     this.timer=setInterval(()=>this.schedule(),450)
+  }
+  // The start screen has its own quiet music; rooms keep the rain and Meanwhile.
+  garden(){
+    const c=this.ctx,out=this.yard=c.createGain()
+    const echo=c.createDelay(1),again=c.createGain(),soft=c.createBiquadFilter()
+    echo.delayTime.value=.43;again.gain.value=.38
+    soft.type='lowpass';soft.frequency.value=2400
+    out.connect(this.master)
+    out.connect(echo).connect(soft).connect(again).connect(echo)
+    again.connect(this.master)
+    this.echoOut=again
+    this.buses.yard=out
+    // Leaves in a breeze and a trickle of water by the pond.
+    this.air(-.55,3600,.014,.11,'yard')
+    this.air(.5,900,.034,.07,'yard')
+    this.nextChime=c.currentTime+.2
+    this.nextPad=c.currentTime
+    this.nextDrop=c.currentTime+2
+    this.chord=0
+    this.place(this.spot)
+  }
+  place(spot){
+    this.spot=spot
+    if(!this.yard)return
+    const t=this.ctx.currentTime,yard=spot==='yard'
+    this.yard.gain.setTargetAtTime(yard?1:0,t,yard?.3:.07)
+    this.echoOut.gain.setTargetAtTime(yard?.38:0,t,yard?.2:.05)
+    for(const id of ['rain','music'])this.buses[id].gain.setTargetAtTime(yard?0:this.levels[id]/100,t,.3)
+  }
+  lullaby(t){
+    const level=this.levels.music/22
+    // C, A minor, F, G: slow warm chords under a wandering music box.
+    const chords=[[261.63,329.63,392],[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66]]
+    const scale=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51]
+    if(this.nextPad<t+.7){
+      const at=Math.max(t,this.nextPad)
+      chords[this.chord++%4].forEach((hz,i)=>this.voice('yard','sine',[hz/2,hz/2],.03*level,at,6.4,2.2,(i-1)*.5))
+      this.nextPad=at+5.6
+    }
+    while(this.nextChime<t+.7){
+      const at=Math.max(t,this.nextChime),hz=scale[Math.floor(random(0,scale.length))],pan=random(-.6,.6)
+      this.voice('yard','sine',[hz],.055*level,at,1.9,.006,pan)
+      this.voice('yard','sine',[hz*3.01],.008*level,at,.35,.003,pan)
+      this.nextChime=at+[.55,.55,1.1,1.65][Math.floor(random(0,4))]
+    }
+    // Close little taps and water drops, the tingly part.
+    while(this.nextDrop<t+.7){
+      const at=Math.max(t,this.nextDrop),side=random()<.5?-.8:.8
+      for(let i=0,n=Math.floor(random(2,6));i<n;i++){
+        if(random()<.5)this.voice('yard','noise',[random(2600,5200)],.09*level,at+i*.17,.05,.004,side,5)
+        else{const hz=random(600,1100);this.voice('yard','sine',[hz,hz*1.8],.02*level,at+i*.17,.09,.005,side)}
+      }
+      this.nextDrop=at+random(2.4,5.5)
+    }
   }
   enable(on){
     this.enabled=on
@@ -170,6 +226,7 @@ export class RoomSound{
   schedule(){
     const t=this.ctx.currentTime
     if(document.hidden||!this.enabled)return
+    if(this.spot==='yard')this.lullaby(t)
     if(this.nextBird<t+.68){
       const at=Math.max(t,this.nextBird),pan=random(-.85,-.18),f=random(1950,2460)
       for(let i=0,n=Math.floor(random(2,5));i<n;i++){

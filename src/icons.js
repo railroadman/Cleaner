@@ -35,12 +35,13 @@ export const tools=[
  <path fill="#d6fff8" stroke="none" d="M34 28q-15 17 0 18 14-2 0-18"/></g>`)]
 ]
 export const grip=draw(`
- <g stroke="#985132" transform="rotate(-28 32 32)">
- <path fill="#ffbc76" d="M19 51 9 34q-5-8 2-11l6 1v-9q0-9 10-6 5-7 12-1 8-2 11 6 8 0 8 9v11q0 9-10 17z"/>
- <path fill="#ffcb93" d="M18 24v-9q0-8 9-6v14q-1 6-9 1Zm9-1V10q4-7 11-2v16q-5 6-11-1Zm11 1V9q11-3 11 7v10q-6 6-11-2Zm11 2V15q9-1 9 8v4q-3 7-9-1Z"/>
- <path fill="#ffc689" d="M10 34q-5-8 3-11l15-1q8 2 4 9l-9 3q7 0 9 8"/>
- <path d="M13 27h11" stroke="#ffebbf"/>
- <rect x="17" y="48" width="34" height="12" rx="4" fill="#45bcae"/><path stroke="#99f3da" d="M21 51h21"/>
+ <g stroke="#985132">
+ <path fill="#ffc080" d="M20 49C13 43 6 34 4 23Q2 15 8 14Q13 13 15 20Q18 30 25 31Q32 33 39 29Q45 24 47 15Q49 8 55 9Q61 11 60 19Q59 37 46 49Z"/>
+ <path fill="#ffcb93" d="M47 22q2-7 9-5 6 3 3 10-3 6-9 4M43 31q4-5 10-2 5 4 1 10-4 5-9 2"/>
+ <path fill="none" stroke="#d78850" d="M15 37q9 2 14-5"/>
+ <path stroke="#ffdfae" d="M9 19q1 7 4 12m41-17q2 1 2 4"/>
+ <rect x="17" y="47" width="32" height="12" rx="4" fill="#45bcae"/><path stroke="#99f3da" d="M21 51h19"/>
+ <circle cx="43" cy="54" r="1.6" fill="#fff5c4" stroke="none"/>
  </g>`)
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'
 export const icons={

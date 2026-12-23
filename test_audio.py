@@ -29,6 +29,7 @@ def check(browser):
     """)
     page.goto(Path("index.html").resolve().as_uri())
     assert page.evaluate("!window.audioProbe")
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector(".tool")
     help_button=page.locator("#actions button").first
@@ -75,6 +76,7 @@ def check(browser):
     assert page.evaluate("tracks.length===1 && tracks[0].context.state==='running'")
     assert level('kitchen')>.00005
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     help_button.click()
     page.locator('.mix summary').click()

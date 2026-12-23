@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кухня · 3D</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px "Segoe UI",system-ui,sans-serif;color:#203b3b;--deep:#126d64;--line:#deddd6;--panel:#fffefa;--edge:clamp(14px,2.4vw,40px)}
+body{height:100dvh;margin:0;background:radial-gradient(ellipse at 47% 34%,#fffaf0 0%,#f6f1e8 57%,#eee9de);overflow:hidden;user-select:none}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(#96674324 1px,transparent 1.25px) center/22px 22px;mask-image:radial-gradient(ellipse,#0000 30%,#000 90%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+button,select,input{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+button{font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:43px;padding:0 15px;border-radius:14px;font-size:14px;transition:background .16s,transform .16s}
+button:active{transform:scale(.95)}
+button:hover{background:#e4f1e9;color:var(--deep)}
+:focus-visible,label:focus-within{outline:3px solid #058776;outline-offset:3px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,nav,.dock,footer,#swatches{display:flex;align-items:center}
+header{position:fixed;inset:var(--edge) var(--edge) auto;gap:14px;pointer-events:none}
+nav{gap:10px;margin-left:auto;pointer-events:auto}
+h1{font-size:30px;letter-spacing:-1.25px;line-height:1;margin:0;font-weight:750}
+#count{font-size:14px;color:#5b6964;font-weight:550;border-left:1px solid #c5c8c0;padding-left:14px}
+.brand{width:48px;height:48px;background:var(--deep);color:white;display:grid;place-items:center;border-radius:16px;transform:rotate(-5deg);box-shadow:0 4px 0 #094c48}
+.brand svg{width:30px;height:30px;stroke-width:1.55}
+.panel,nav button{background:var(--panel);border:1px solid #46331912;box-shadow:0 3px 5px #4b3b1c08,0 11px 28px #735b3212}
+.square{padding:0;width:44px}
+.zoom{position:fixed;right:var(--edge);top:50%;transform:translateY(-50%);display:grid;padding:4px;border-radius:18px}
+.zoom hr{width:68%;height:1px;background:var(--line);border:0;margin:3px auto}
+.dock{position:fixed;bottom:55px;left:50%;transform:translateX(-50%);padding:14px 17px;border-radius:23px;gap:17px;box-shadow:0 4px 8px #55463109,0 15px 50px #6f603423}
+.field{display:grid;gap:3px;position:relative;border-right:1px solid var(--line);padding:0 14px 0 4px}
+.field span{font-size:10px;letter-spacing:1.5px;font-weight:750;color:#647672;text-transform:uppercase}
+.field svg{position:absolute;right:10px;bottom:2px;width:17px;pointer-events:none}
+select{font-weight:650;appearance:none;width:163px;text-overflow:ellipsis;padding:0 16px 0 0;line-height:23px;font-size:15px;border-radius:0}
+#part{width:115px}
+select:disabled{opacity:1;cursor:default}
+.field:has(:disabled) svg{display:none}
+#swatches{gap:10px}
+.color,#custom{width:29px;height:29px;min-height:0;border-radius:50%;box-shadow:inset 0 0 0 1px #302a1f19;position:relative;padding:0;flex:none}
+.color:hover,#custom:hover{transform:translateY(-2px)}
+.color[aria-pressed=true],#custom.on{outline:2px solid #233e3c;outline-offset:3px}
+#custom{background:conic-gradient(#f47a6d,#f9d353,#86cf92,#48bfce,#898ee3,#ed94ce,#f47a6d);display:grid;place-items:center}
+#custom:after{content:"";width:14px;height:14px;border-radius:50%;background:var(--chosen,#fffefa)}
+#picker{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#action{background:var(--deep);color:#fff;width:126px;border-radius:13px}
+#action:hover{background:#0a5952}
+footer{position:fixed;bottom:17px;width:100%;justify-content:center;gap:25px;color:#596962;font-size:13px;pointer-events:none}
+footer span{display:flex;align-items:center;gap:6px}
+footer svg{width:16px;height:16px}
+#tip,#status{position:fixed;pointer-events:none;background:#203b3bf2;color:white;border-radius:11px;padding:8px 13px;font-size:13px}
+#status{top:47%;left:50%;transform:translate(-50%,-50%)}
+dialog{border:none;border-radius:24px;padding:26px;max-width:min(410px,92vw);color:inherit;background:var(--panel)}
+dialog::backdrop{background:#203b3b57}
+dialog h2{margin:4px 0 20px}
+dialog p{line-height:1.48}
+dialog button{float:right}
+[hidden]{display:none!important}
+@media(max-width:850px){
+.dock{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:12px 8px;bottom:14px;width:min(430px,calc(100% - 24px));padding:13px 15px}
+.field:nth-child(2){border:none;padding-right:0}
+.field:nth-child(2) svg{right:0}
+select,#part,#action{width:100%}
+#swatches{justify-content:space-between;gap:3px}
+.color,#custom{width:clamp(20px,6.1vw,28px);height:clamp(20px,6.1vw,28px)}
+footer{display:none}
+.zoom{top:auto;bottom:158px;transform:none;display:flex;border-radius:16px}
+.zoom hr{display:none}
+.zoom button{min-height:35px;width:36px}
+}
+@media(max-width:560px){
+header,nav{gap:8px}#count,#reset span{display:none}h1{font-size:24px}.brand{width:38px;height:38px;border-radius:12px}.brand svg{width:24px}
+nav button{width:40px;min-height:40px;padding:0}
+}
+@media(max-width:385px){.dock{grid-template-columns:minmax(0,1fr) 94px;padding:12px}#action{font-size:13px;padding:0 5px}}
+@media(max-height:540px){.dock{bottom:6px;display:flex;width:auto;gap:10px;padding:9px}.field select{width:112px}#part{width:88px}#action{width:96px}#swatches{gap:7px}.color,#custom{width:21px;height:21px}footer{display:none}.zoom{top:45%;bottom:auto;display:grid;transform:translateY(-50%)}header{top:8px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<canvas aria-label="Интерактивная кухня" tabindex="0"></canvas>
+<header>
+<div class="brand"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5V13"/></svg></div>
+<h1>Кухня</h1><span id="count"></span>
+<nav>
+<button id="reset" title="Сбросить все изменения" aria-label="Сбросить все изменения"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span>Сбросить</span></button>
+<button id="help" class="square" aria-label="Управление" title="Управление"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .6-1.5 1-1.5 2.3m0 3.1v.1"/></svg></button>
+</nav>
+</header>
+<aside class="zoom panel">
+<button class="square" id="plus" aria-label="Приблизить" title="Приблизить"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<button class="square" id="minus" aria-label="Отдалить" title="Отдалить"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<hr>
+<button class="square" id="home" aria-label="Вся кухня" title="Вся кухня"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+</aside>
+<section class="dock panel" hidden>
+<label class="field"><span>Предмет</span><select id="item"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></label>
+<label class="field"><span>Деталь</span><select id="part"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></label>
+<div id="swatches"><label id="custom" title="Свой цвет"><input type="color" id="picker" aria-label="Свой цвет"></label></div>
+<button id="action"></button>
+</section>
+<footer>
+<span><svg viewBox="0 0 24 24"><path d="m4 3 16 9-7 1-4 7z"/></svg>Выбрать предмет</span>
+<span><svg viewBox="0 0 24 24"><path d="M2 12h20m-4-4 4 4-4 4M6 8l-4 4 4 4m6-14v20m-4-4 4 4 4-4M8 6l4-4 4 4"/></svg>Перетащить посуду</span>
+<span><svg viewBox="0 0 24 24"><path d="M7 16c-3-1-5-2-5-5 0-6 20-6 20 0 0 3-4 5-10 5m3-3-3 3 3 3"/></svg>Вращать за фон</span>
+</footer>
+<div id="tip" hidden></div><div id="status" role="status">Загружаем кухню…</div>
+<dialog>
+<button aria-label="Закрыть справку" class="square" onclick="this.closest('dialog').close()">✕</button>
+<h2>Управление</h2>
+<p>Нажмите на дверцу, ящик или крышку, чтобы открыть или закрыть их.</p>
+<p>Перетащите посуду на пол, полку, плиту или столешницу. Выберите предмет и деталь внизу, затем нажмите на цвет.</p>
+<p>Потяните за фон для вращения. Колёсико или два пальца меняют масштаб. Правая кнопка мыши перемещает камеру.</p>
+<p>Кнопка «Вся кухня» возвращает исходный ракурс. «Сбросить» отменяет все изменения. При перезагрузке они тоже сбросятся.</p>
+</dialog>
+<!--viewer-->
+</body></html>

@@ -3,10 +3,12 @@ import {scene,add,PI,types,setTime} from './models.js'
 import {icons,tools} from './icons.js'
 import {RoomSound} from './sound.js'
 import {tween,stop,follow,releasePointer,pointerTool,useTool,toolBusy} from './motion.js'
-import {kitchenGroups,kitchenFloor,kitchenFits,shelve,mixShelves} from './kitchen.js'
+import {kitchenGroups,kitchenFloor,kitchenFits,underTable,onTable,tableTop,shelve,mixShelves} from './kitchen.js'
+import {createYard} from './yard.js'
+import {bathGroups,bathFloor,bathFits,shelveBath,bathPose} from './bathroom.js'
 import {createRoom,items,slots,jobs,doors,props,plants,lighting} from './room.js'
 import {floorY,fits} from './layout.js'
-import {suspendTimer,setupTimer,startTimer,chargeSearch,chargeMistake,finishTimer,saveTimer,timerResult} from './timer.js'
+import {suspendTimer,setupTimer,startTimer,chargeSearch,chargeMistake,finishTimer,saveTimer,timerSummary} from './timer.js'
 
 const $=sel=>document.querySelector(sel)
 const canvas=$('#room')
@@ -25,7 +27,13 @@ sun.castShadow=true
 const ambient=add(scene,new T.HemisphereLight(0xfff9ee,0xffdecc,1.48),0,1,0)
 const rim=add(scene,new T.DirectionalLight(0xd4f6ff,.68),-5,6,-4)
 const warm=add(scene,new T.PointLight(0xffc588,0,11),1.46,4.49,-.224)
-let alarm,current=null,kitchen=false,storageKey,groups,doorKey,initialized=false,winDelay
+// The kitchen and the bathroom sort things onto labelled shelves; the living room has its own rules.
+const roomText={
+  living:{won:'В гостиной порядок!',open:'Откройте шкаф',first:'Сначала откройте шкаф нажатием на дверцы',door:'Шкаф',table:'Протереть стол',names:{}},
+  kitchen:{won:'На кухне порядок!',open:'Откройте холодильник',first:'Сначала откройте холодильник',door:'Холодильник',table:'Протереть столешницу',names:{}},
+  bath:{won:'В ванной порядок!',open:'Откройте зеркало',first:'Сначала откройте зеркало',door:'Зеркало',table:'Протереть раковину',glass:'Протереть зеркало',names:{'Стол':'Раковина','Окно':'Зеркало','Ковёр':'Коврик'}}
+}
+let alarm,current=null,kitchen=false,shelved=false,words=roomText.living,storageKey,groups,doorKey,initialized=false,winDelay
 const readout=$('#clockReadout')
 let evening=false,readoutTimer
 function setEvening(value,animate=true){
@@ -43,8 +51,8 @@ function setEvening(value,animate=true){
     ambient.intensity=1.48-.48*f
     rim.color.set(0xd4f6ff).lerp(new T.Color(0x988fff),f)
     warm.intensity=12*f
-    lighting.lamp.light.intensity=kitchen?1.8+6*f:3+12*f
-    if(kitchen){
+    lighting.lamp.light.intensity=shelved?1.8+6*f:3+12*f
+    if(shelved){
       warm.position.set(.2,3.16,-1.86)
       warm.intensity=10*f
     }else warm.position.set(1.46,4.49,-.224)
@@ -199,6 +207,8 @@ function notice(message='',time=2000){
   if(message)noticeTimer=setTimeout(()=>notice(),time)
 }
 function dialog(title,body,ok,action,cancel='Отмена'){
+  modal.className=''
+  modal.querySelectorAll(':scope>i').forEach(bit=>bit.remove())
   modal.querySelector('h2').textContent=title
   modal.querySelector('div').innerHTML=body
   $('#cancel').hidden=!action
@@ -219,8 +229,8 @@ function save(){
   if(resetting||!current)return
   try{
     localStorage.setItem(storageKey,JSON.stringify({
-      version:kitchen?7:5,evening,timer:saveTimer(),opened,
-      furniture:kitchen?Object.fromEntries(props.filter(o=>o.move).map(o=>[o.kind,o.open])):undefined,
+      version:shelved?7:5,evening,timer:saveTimer(),opened,
+      furniture:shelved?Object.fromEntries(props.filter(o=>o.move).map(o=>[o.kind,o.open])):undefined,
       found:found&&!found.done?items.indexOf(found):-1,
       items:items.map(it=>it.slot?slots.indexOf(it.slot):[it.origin.x,it.origin.z,it.angle,it.origin.y,it.scale,it.place,it.pose]),
       games:items.filter(it=>it.key==='game').map(it=>it.level),
@@ -309,7 +319,7 @@ function putAway(it,slot){
   const {p,key,i}=it
   slot.p.add(p)
   p.rotation.set(0,0,0)
-  if(kitchen){shelve(it);draw();return}
+  if(shelved){(kitchen?shelve:shelveBath)(it);draw();return}
   if(key==='pillow'){
     it.s=i===0?-1:1
     it.kind='pillow'
@@ -448,6 +458,11 @@ function restore(){
       it.p.rotation.y=it.angle=a
       it.place=place;it.scale=scale;it.p.scale.setScalar(scale)
       it.origin.set(x,y,z);it.p.position.copy(it.origin)
+      // Saves made before the dining table may have left things where it stands.
+      if(kitchen&&place==='floor'&&underTable(x,z,it.r)){
+        const free=floorTarget(it,it.origin)
+        if(free){it.origin.set(free.x,kitchenFloor(free.x,free.z)+.008,free.z);it.p.position.copy(it.origin)}
+      }
     }else if(slots[dest]?.key===it.dest){
       if(it.key==='pillow')it.straight=!!data.pillows?.[it.i]
       if(it.key==='game')it.level=data.games?.[it.i]
@@ -466,7 +481,7 @@ function restore(){
 }
 
 function makeGroups(){
- const sorting=kitchen?kitchenGroups.map(([key,name])=>[key==='plates'?'Тарелки':name,items.filter(i=>i.dest===key),0]):[
+ const sorting=shelved?(kitchen?kitchenGroups:bathGroups).map(([key,name])=>[key==='plates'?'Тарелки':name,items.filter(i=>i.dest===key),0]):[
  ['Мягкие игрушки',items.filter(i=>i.dest==='plush'),0],
  ['Мячи и транспорт',items.filter(i=>['ball','car'].includes(i.dest)),0],
  ['Фигурки в ящик',items.filter(i=>i.key==='figure'),0],
@@ -482,8 +497,8 @@ function makeGroups(){
  ]
  return [...sorting,
  ['Вымыть пол',jobs.filter(j=>j.tool===1),1,'Пол'],
- [kitchen?'Протереть столешницу':'Протереть стол',jobs.filter(j=>j.name==='Стол'),2,'Стол'],
- ['Вымыть окно',jobs.filter(j=>j.name==='Стекло'),2,'Окно'],
+ [words.table,jobs.filter(j=>j.name==='Стол'),2,'Стол'],
+ [words.glass||'Вымыть окно',jobs.filter(j=>j.name==='Стекло'),2,'Окно'],
  ['Пропылесосить',jobs.filter(j=>j.tool===3),3,'Ковёр'],
  ...(plants.length?[['Полить растения',plants,4]]:[])
 ]
@@ -497,9 +512,11 @@ function progress(win=false){
   const sorted=items.filter(it=>it.done).length
   const finished=sorted===items.length
   $('#itemCount').textContent='Вещи '+sorted+'/'+items.length
-  finder.disabled=finished
-  finder.querySelector('span').textContent=finished?'Все вещи на месте':'Найти вещь'
-  finder.title=finished?'Все вещи собраны':'Показать одну вещь · штраф 30 секунд'
+  const left=all.length-n
+  finder.disabled=!left
+  finder.querySelector('b').hidden=finished
+  finder.querySelector('span').textContent=!left?'Всё убрано!':finished?'Осталась уборка: '+left:'Найти вещь'
+  finder.title=!left?'Всё убрано':finished?'Показать, где ещё грязно':'Показать одну вещь · штраф 30 секунд'
   if(finished&&n<all.length)$('#itemCount').textContent='Уборка '+(n-sorted)+'/'+(all.length-sorted)
   $('#tasks').replaceChildren()
   groups.forEach(([name,list,t,s])=>{
@@ -517,13 +534,37 @@ function progress(win=false){
     b.classList.toggle('done',b.disabled)
   })
   if(n===all.length){
-    const message=kitchen?'На кухне порядок!':'В гостиной порядок!'
+    const message=words.won
     notice(message,60000)
     if(win){
       audio.play('win')
-      winDelay=setTimeout(()=>dialog(message,timerResult(),'Играть снова',reset,'Осмотреть'),1450)
+      winDelay=setTimeout(celebrate,1450)
     }
   }
+}
+function celebrate(){
+  const {time,note}=timerSummary()
+  dialog($('#roomTitle').textContent,
+    '<p class="score" style="left:28.7%"><b>'+time+'</b><small>'+note+'</small></p>'+
+    '<p class="score" style="left:73%"><b>'+items.length+'</b></p>',
+    'Начать сначала',reset,'Домой')
+  $('#cancel').onclick=()=>{modal.close();showMenu()}
+  modal.className='win'
+  for(let i=0;i<90;i++){
+    const bit=document.createElement('i')
+    bit.style.cssText='left:'+Math.random()*100+'%;background:'+['#ff6b6b','#ffc13b','#4ecdc4','#6c8cff','#ff8fd0','#7ed957'][i%6]+
+      ';animation-delay:'+(-Math.random()*4)+'s;animation-duration:'+(2.6+Math.random()*2)+'s'
+    modal.append(bit)
+  }
+}
+function showDirt(){
+  const job=[...jobs,...plants].find(j=>!j.done)
+  if(!job||press||toolBusy())return
+  const plant=plants.includes(job)
+  toggleTasks(false)
+  selectTool(plant?4:job.tool,job.tool===2?(job.name==='Стол'?'Стол':'Окно'):undefined)
+  fit()
+  mark({p:job.p,height:plant?1.5:0},plant?'Полить':job.name,2800)
 }
 function complete(){
   if(found?.done)found=null
@@ -551,7 +592,7 @@ function changeView(value,angle=0){
   resize()
 }
 function setup(){
-  finder.onclick=()=>findItem(items)
+  finder.onclick=()=>items.every(it=>it.done)?showDirt():findItem(items)
   setEvening(evening,false)
   document.querySelectorAll('#daylight button').forEach((b,i)=>b.onclick=()=>{
     if(evening===!!i)return
@@ -581,12 +622,12 @@ function setup(){
       <p><b>Поиск.</b> Нажмите «Найти вещь» или выберите категорию с отметкой «+30 с» в списке задач. Кольцо покажет вещь, а подпись подскажет, куда её убрать. Каждый поиск добавляет 30 секунд к результату.</p>
       <p><b>Ошибки.</b> Если отпустить вещь над чужой секцией, к времени добавится 7 секунд. На пол можно бросать без штрафа.</p>
       <p><b>Сборка.</b> Отсчёт начинается с первого поиска или поднятия вещи. Нажмите на таймер, чтобы выбрать лимит. При обратном отсчёте штраф вычитается из оставшегося времени. После сигнала можно продолжать.</p>
-      <p><b>Разберите вещи.</b> Зажмите вещь и перетащите её на место. ${kitchen?'Поставьте тарелки в сушилку у мойки, а кастрюли на полку под специями. Сковородки поставьте в отсек рядом с холодильником. Сыр, молоко и яйца уберите в холодильник. Открывайте и закрывайте его нажатием руки.':'Загляните в шкаф и на полки. Принадлежности для рисования положите на стол, глобус поставьте на книжный шкаф.'}</p>
-      <p><b>Наведите чистоту.</b> Выберите инструмент и проведите по грязи или нажмите на пятно. ${kitchen?'Проверьте полки — часть вещей стоит не на своих местах.':'Лейкой полейте растения.'} Список задач открывается по нажатию на название комнаты.</p>
-      ${kitchen?'<p>Под мойкой есть полка для тряпок и губок. Фрукты и овощи положите в разные деревянные ящики. Нажмите на «Приборы», чтобы открыть или закрыть ящик. Вилки и ложки можно положить только в открытый ящик. Дверца под сушилкой тоже открывается нажатием. Ножи повесьте на магнитную планку под светильником рядом с окном.</p>':`<p>Часы, бинокль и фотоаппарат поставьте на верхнюю полку. Нажмите на часы на полке, чтобы увидеть точное время. Картины повесьте на крючки у окна и над стеллажом.</p>
+      <p><b>Разберите вещи.</b> Зажмите вещь и перетащите её на место. ${current.id==='bath'?'Каждой вещи нужна полка, крючок или подставка с подходящей надписью. Мыльные пузыри, шампуни и лаки стоят на открытых полках, халаты висят на штанге.':kitchen?'Поставьте тарелки в сушилку у мойки, а кастрюли на полку под специями. Сковородки поставьте в отсек рядом с холодильником. Сыр, молоко и яйца уберите в холодильник. Открывайте и закрывайте его нажатием руки.':'Загляните в шкаф и на полки. Принадлежности для рисования положите на стол, глобус поставьте на книжный шкаф.'}</p>
+      <p><b>Наведите чистоту.</b> Выберите инструмент и проведите по грязи или нажмите на пятно. ${current.id==='bath'?'Проверьте полки: часть вещей стоит не на своих местах. Крема убираются в шкафчик за зеркалом: открывайте и закрывайте зеркало нажатием руки.':kitchen?'Проверьте полки — часть вещей стоит не на своих местах.':'Лейкой полейте растения.'} Список задач открывается по нажатию на название комнаты.</p>
+      ${current.id==='bath'?'':kitchen?'<p>Под мойкой есть полка для тряпок и губок. Фрукты и овощи положите в разные деревянные ящики. Нажмите на «Приборы», чтобы открыть или закрыть ящик. Вилки и ложки можно положить только в открытый ящик. Дверца под сушилкой тоже открывается нажатием. Ножи повесьте на магнитную планку под светильником рядом с окном.</p>':`<p>Часы, бинокль и фотоаппарат поставьте на верхнюю полку. Нажмите на часы на полке, чтобы увидеть точное время. Картины повесьте на крючки у окна и над стеллажом.</p>
       <p><b>Тумбочка у дивана.</b> На верхнюю полку сложите бельё, на нижнюю — носки. Остальную одежду уберите в большой шкаф. Открывайте и закрывайте дверцы нажатием руки.</p>
       <p>Рукой можно поправить подушки и включить торшер.</p>`}
-      <p>Домик возвращает к выбору комнаты и останавливает таймер. Колесо меняет масштаб. Клавиши 1–${kitchen?4:5} выбирают инструмент, Esc отменяет выбор.</p>`,'Понятно')
+      <p>Домик возвращает к выбору комнаты и останавливает таймер. Колесо меняет масштаб. Клавиши 1–${shelved?4:5} выбирают инструмент, Esc отменяет выбор.</p>`,'Понятно')
     const toggle=$('#hints')
     for(const slider of modal.querySelectorAll('[data-channel]')){
       const id=slider.dataset.channel
@@ -628,7 +669,8 @@ function selectTool(i,choice=''){
   choices.replaceChildren()
   if(i>0&&i<4){
     for(const [name,n] of [['Пол',1],['Стол',2],['Окно',2],['Ковёр',3]]){
-      const b=button('#choices',name,name,()=>selectTool(n,name))
+      const shown=words.names[name]||name
+      const b=button('#choices',shown,shown,()=>selectTool(n,name))
       const active=n===tool&&(!choice||name===choice)
       b.classList.toggle('chosen',active)
       b.setAttribute('aria-pressed',active)
@@ -638,7 +680,7 @@ function selectTool(i,choice=''){
 }
 
 function clearHold(e){
-  selected=null;press=null;mark(null)
+  selected=null;press=null;mark(null);sign()
   for(const slot of slots){
     slot.glow.visible=false
     slot.glow.material.opacity=.49
@@ -696,8 +738,8 @@ function pick(it,e){
     return
   }
   if(it.dest===doorKey&&!wardrobeAccessible()){
-    mark({p:lighting.wardrobeLabel,height:0},kitchen?'Откройте холодильник':'Откройте шкаф')
-    playAt('pick',it.p,it.key);notice(kitchen?'Сначала откройте холодильник':'Сначала откройте шкаф нажатием на дверцы')
+    mark({p:lighting.wardrobeLabel,height:0},words.open)
+    playAt('pick',it.p,it.key);notice(words.first)
     return
   }
   const matches=slots.filter(s=>s.key===it.dest)
@@ -707,13 +749,13 @@ function pick(it,e){
 }
 // Rotate the model independently of its shadow, then rest it on its lowest point.
 function poseItem(it,pose){
-  if(!kitchen&&it.key!=='figure'&&it.key!=='plush')return
+  if(!shelved&&it.key!=='figure'&&it.key!=='plush')return
   const m=it.visual
   it.pose=pose
   m.removeFromParent()
   m.position.set(0,0,0)
   m.rotation.set(pose===3?-PI/2:0,0,[0,PI/2,-PI/2,0,PI][pose])
-  if(kitchen&&pose===0){
+  if(shelved&&pose===0){
     it.height=it.uprightHeight
     it.p.add(m)
     return
@@ -724,22 +766,21 @@ function poseItem(it,pose){
   it.height=(bounds.max.y-bounds.min.y)/2
   it.p.add(m)
 }
+const roomPose=it=>kitchen?kitchenPose(it):bathPose(it)
 function kitchenPose(it){
   // Flat objects can turn over, but shouldn't balance on a thin edge.
-  if(['plates','clean','knives','cutlery','pans'].includes(it.key))return Math.random()<.42?4:0
-  if(it.key==='fridge'&&it.i!==0)return 0
-  if(it.key==='veg'||it.key==='fruit')return Math.random()<.23?3:0
-  if(it.key==='pots'||it.key==='cups')return Math.random()<.52?3:it.key==='cups'&&Math.random()<.46?4:0
-  const options=it.key==='fridge'?[0,0,1,2,3]:[0,0,1,2,3,4,4]
+  if(['plates','clean','knives','cutlery','pans'].includes(it.key))return Math.random()<.45?4:0
+  // Everything else stands, lies on either side or its back, or is upside down.
+  const options=[0,1,2,3,4]
   return options[Math.floor(Math.random()*options.length)]
 }
 function scatterPoses(){
   const poses=[1,2,3,4,0]
   for(const it of items){
     if(it.done)continue
-    if(kitchen){
+    if(shelved){
       it.uprightHeight=it.height
-      if(it.place==='floor'||it.place==='counter')poseItem(it,it.pose??kitchenPose(it))
+      if(['floor','counter','table'].includes(it.place))poseItem(it,it.pose??roomPose(it))
       continue
     }
     if(!['figure','plush'].includes(it.key))continue
@@ -759,7 +800,7 @@ function floorTarget(it,at){
     for(let j=0;j<samples;j++){
       const a=j*2*PI/samples
       const x=at.x+Math.cos(a)*radius,z=at.z+Math.sin(a)*radius
-      if(!(kitchen?kitchenFits:fits)(x,z,it.r))continue
+      if(!(kitchen?kitchenFits:shelved?bathFits:fits)(x,z,it.r))continue
       let clearance=2
       for(const o of other){
         const d=Math.hypot(x-o.origin.x,z-o.origin.z)/(it.r+o.r)
@@ -778,7 +819,7 @@ function land(it,slot=null,short=false,thrown=false){
   stop(it)
   const m=it.visual,from=m.position.clone(),turn=m.quaternion.clone()
   if(slot&&it.pose)poseItem(it,0)
-  if(thrown)poseItem(it,kitchen?kitchenPose(it):1+Math.floor(Math.random()*4))
+  if(thrown)poseItem(it,shelved?roomPose(it):1+Math.floor(Math.random()*4))
   const to=m.position.clone(),finalTurn=m.quaternion.clone()
   const p=it.p
   const start=p.position.clone(),rot=p.quaternion.clone(),scale=p.scale.x
@@ -846,11 +887,11 @@ function slotAt(e){
 function destination(e,it){
   const slot=slotAt(e)
   if(slot?.key===it.dest)return slot
-  if(kitchen){
+  if(shelved){
     const match=slots.find(s=>s.key===it.dest)
     if(ray.intersectObject(match.hit,false).length)return match
   }
-  if(slot&&(kitchen||slot.key==='socks'||slot.key==='linen'))return slot
+  if(slot&&(shelved||slot.key==='socks'||slot.key==='linen'))return slot
   // Also count the raised object's centre, especially when a finger obscures the drop point.
   const at={clientX:e.clientX,clientY:e.clientY-(it.pointer.touch?53:34),pointerType:e.pointerType}
   point(at)
@@ -881,13 +922,20 @@ function drop(e,moved){
     }
     if(it.dest===doorKey&&!wardrobeAccessible()){
       land(it);audio.play('return')
-      notice(kitchen?'Сначала откройте холодильник':'Сначала откройте шкаф нажатием на дверцы')
+      notice(words.first)
       return
     }
     land(it,slot)
     notice(it.title+' на месте!')
     complete()
     return
+  }
+  const top=kitchen&&!slot&&ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-tableTop.y),vec())
+  if(top&&onTable(top.x,top.z)){
+    it.scale=1;it.place='table'
+    it.angle+=(Math.random()-.5)*1.6
+    it.origin.set(top.x,tableTop.y+.008,top.z)
+    land(it,null,false,true);save();notice('Вещь осталась на столе');return
   }
   const at=ray.ray.intersectPlane(ground,vec())
   if(!slot&&at){
@@ -896,7 +944,7 @@ function drop(e,moved){
       const {x,z}=landing
       it.scale=1;it.place='floor'
       it.angle+=(Math.random()-.5)*1.6
-      it.origin.set(x,(kitchen?kitchenFloor:floorY)(x,z)+.008,z)
+      it.origin.set(x,(kitchen?kitchenFloor:shelved?bathFloor:floorY)(x,z)+.008,z)
       land(it,null,false,true);save();notice('Вещь осталась на полу');return
     }
   }
@@ -933,8 +981,22 @@ function scrub(e,feedback=false){
     else if(tool===4)notice('Полейте растения в горшках')
   }
 }
+// A shelf's name floats above the pointer while it rests there.
+const shelfName=$('#shelfName')
+let signTimer
+function sign(slot,e,ms){
+  clearTimeout(signTimer)
+  const text=slot?.tag?.userData.text
+  shelfName.hidden=!text
+  if(!text)return
+  shelfName.textContent=text
+  shelfName.style.left=e.clientX+'px'
+  shelfName.style.top=e.clientY-(e.pointerType==='touch'?44:18)+'px'
+  if(ms)signTimer=setTimeout(sign,ms)
+}
 canvas.addEventListener('pointerdown',e=>{
   if(press||!e.isPrimary)return
+  sign()
   if(toolBusy()){follow(e);return}
   if(e.button===2){cancel();return}
   if(e.button!==0)return
@@ -954,6 +1016,8 @@ canvas.addEventListener('pointerdown',e=>{
     else if((obj=near(e,jobs,j=>world(j.p),14,.372)))action='dirt'
     else if(intersect(plants))action='plant'
   }
+  // A finger cannot hover: a tap on a shelf shows its sign for a moment.
+  if(e.pointerType==='touch'&&!tool&&action!=='drop')sign(slotAt(e),e,1800)
   press={id:e.pointerId,action,obj,x:e.clientX,y:e.clientY,moved:false,offset:offset.clone()}
 })
 canvas.addEventListener('pointermove',e=>{
@@ -963,6 +1027,7 @@ canvas.addEventListener('pointermove',e=>{
   if(toolBusy())return
   point(e)
   if(!press){
+    sign(tool||selected||itemAt(e)?null:slotAt(e),e)
     if(hints&&!found&&!tool&&!markerTimer){
       const it=itemAt(e)
       if(it&&target?.p!==it.p)mark({p:it.p,height:.53},it.title)
@@ -997,7 +1062,7 @@ canvas.addEventListener('pointerup',e=>{
   else if(!moved){
     if(action==='clock')showClock()
     if(action==='prop')toggleProp(obj)
-    if(action==='doors'){setDoors(!opened);save();notice((kitchen?'Холодильник':'Шкаф')+(opened?' открыт':' закрыт'))}
+    if(action==='doors'){setDoors(!opened);save();notice(words.door+(current.id==='bath'?(opened?' открыто':' закрыто'):(opened?' открыт':' закрыт')))}
     if(action==='dirt')notice('Пригодится инструмент «'+tools[obj.tool][0]+'»')
     if(action==='plant')notice('Для полива выберите лейку')
   }
@@ -1005,8 +1070,9 @@ canvas.addEventListener('pointerup',e=>{
 canvas.addEventListener('pointercancel',cancel)
 canvas.addEventListener('lostpointercapture',e=>{if(press?.id===e.pointerId)cancel()})
 addEventListener('blur',()=>{if(press)cancel()})
-canvas.addEventListener('pointerleave',()=>{
+canvas.addEventListener('pointerleave',e=>{
   if(!press)follow(null)
+  if(e.pointerType!=='touch')sign()
   if(!selected&&!markerTimer)mark(null)
 })
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
@@ -1031,7 +1097,8 @@ addEventListener('resize',resize)
 let drawer
 const cards=[
   {id:'living',title:'Гостиная',storage:'cleaner.livingRoom.1'},
-  {id:'kitchen',title:'Кухня',storage:'cleaner.kitchen.1'}
+  {id:'kitchen',title:'Кухня',storage:'cleaner.kitchen.1'},
+  {id:'bath',title:'Ванная',storage:'cleaner.bath.3'}
 ]
 function updateCard(card){
   const data=readSave(card)
@@ -1051,9 +1118,11 @@ function showMenu(){
   current.state={timer:saveTimer(),opened,found,lastFound,evening,percent:$('#percent').textContent}
   stop(lighting);stop(doors)
   current.root.visible=false
-  updateCard(current)
+  updateCard(current);paint(current)
   $('#playfield').hidden=true
+  settle()
   $('#lobby').hidden=false
+  openClouds();showYard()
   document.body.classList.remove('evening')
   readout.hidden=true
   document.title='Cleaner'
@@ -1063,15 +1132,16 @@ function showMenu(){
 function enterRoom(card){
   if(current)return
   current=card
-  kitchen=card.id==='kitchen'
+  kitchen=card.id==='kitchen';shelved=card.id!=='living';words=roomText[card.id]
   storageKey=card.storage
-  doorKey=kitchen?'fridge':'shirt'
-  createRoom(kitchen)
+  doorKey={living:'shirt',kitchen:'fridge',bath:'cream'}[card.id]
+  createRoom(card.id)
   drawer=props.find(o=>o.kind==='drawer')
   alarm=items.find(it=>it.key==='clock')
   groups=makeGroups()
   $('#lobby').hidden=true
   $('#playfield').hidden=false
+  yard.stop();audio.place('room')
   $('#roomTitle').textContent=card.title
   document.title=card.title+' · Cleaner'
   canvas.setAttribute('aria-label',card.title)
@@ -1081,52 +1151,136 @@ function enterRoom(card){
   if(kitchen&&(!saved||saved.needsShelfLayout))mixShelves(items,slots)
   if(card.state)({found,lastFound,evening}=card.state)
   else scatterPoses()
-  const open=saved?.opened??true
+  // The mirror starts closed: it is a mirror first and a cabinet second.
+  const open=saved?.opened??card.id!=='bath'
   opened=!open
   setDoors(open,false)
-  setupTimer(saved?.timer,items.some(it=>it.done),save,()=>audio.play('time'),kitchen)
+  setupTimer(saved?.timer,items.some(it=>it.done),save,()=>audio.play('time'),card.id)
   if(!initialized){setup();initialized=true}
   else setEvening(evening,false)
   $('#tools .tool:last-child').hidden=!plants.length
+  canvas.style.width=''
   selectTool(0);progress();fit();save();draw(true)
 }
-// Draw the illustrations with the same models and camera as the game.
-// Temporarily stage a tidy room without committing moves or touching saves.
-function preview(card){
-  kitchen=card.id==='kitchen'
-  card.root=createRoom(kitchen)
-  card.count=items.length
+// Draw the illustrations with the same models and camera as the game:
+// each room is shown as messy as it currently is.
+function paint(card){
   const img=$('#'+card.id+' canvas')
+  zoom=1;yaw=.67;offset.set(0,0)
   renderer.setSize(img.width,img.height,false)
   frameRoom(img.width,img.height,12,17)
-  const transientProps=props.length
-  for(const it of items){
-    const matches=slots.filter(s=>s.key===it.dest)
-    const slot=matches[it.i%matches.length]
-    if(!slot)continue
-    putAway({...it,level:it.i},slot)
-  }
-  for(const job of jobs)job.p.visible=false
+  card.root.visible=true
   renderer.shadowMap.needsUpdate=true
   renderer.render(scene,camera)
-  img.getContext('2d').drawImage(canvas,0,0)
-  props.length=transientProps
-  for(const it of items){
-    card.root.add(it.p)
-    it.p.position.copy(it.origin)
-    it.p.rotation.set(0,it.angle,0)
-    it.p.scale.setScalar(it.scale)
-    it.blob.visible=true
-  }
-  for(const job of jobs)job.p.visible=true
+  const ctx=img.getContext('2d')
+  ctx.clearRect(0,0,img.width,img.height)
+  ctx.drawImage(canvas,0,0,img.width,img.height)
   card.root.visible=false
-  updateCard(card)
-  $('#'+card.id).onclick=()=>enterRoom(card)
 }
-for(const card of cards)preview(card)
-try{
-  const restart=sessionStorage.getItem('cleaner.restart')
-  sessionStorage.removeItem('cleaner.restart')
-  const card=cards.find(c=>c.id===restart)
-  if(card)enterRoom(card)
-}catch{}
+const yard=createYard($('#yard'))
+// The house button lies over the house in the picture.
+function placeHouse(box){
+  if(!box)return
+  Object.assign($('#house').style,{left:box.min.x+'px',top:box.min.y+'px',width:box.max.x-box.min.x+'px',height:box.max.y-box.min.y+'px'})
+}
+function showYard(){
+  yard.start();placeHouse(yard.resize())
+  audio.place('yard')
+}
+addEventListener('resize',()=>{if(!current)placeHouse(yard.resize())})
+function openClouds(){
+  $('#lobby').classList.add('open')
+  $('#house').setAttribute('aria-expanded','true')
+}
+// Entering from a cloud: the camera slowly nears the house and the room shows through.
+// The room is ready underneath; the start screen only lingers on top, untouchable.
+let nearing=null
+function approach(card){
+  enterRoom(card)
+  const lobby=$('#lobby'),house=$('#house')
+  lobby.hidden=false;lobby.inert=true
+  lobby.style.zIndex=50
+  lobby.style.transformOrigin=`${house.offsetLeft+house.offsetWidth/2}px ${house.offsetTop+house.offsetHeight*.6}px`
+  nearing=lobby.animate([{transform:'none',opacity:1},{opacity:1,offset:.35},{transform:'scale(2.4)',opacity:0}],
+    {duration:2200,easing:'cubic-bezier(.45,0,.55,1)'})
+  nearing.onfinish=()=>{settle();lobby.hidden=true}
+}
+function settle(){
+  const lobby=$('#lobby')
+  nearing?.cancel();nearing=null
+  lobby.inert=false
+  lobby.style.zIndex=lobby.style.transformOrigin=''
+}
+// Loose things hop while the pointer is over a room.
+let hop=0
+function stopHop(card){
+  if(!hop)return
+  cancelAnimationFrame(hop);hop=0
+  if(!current)paint(card)
+}
+function startHop(card){
+  cancelAnimationFrame(hop)
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return
+  const begin=performance.now()
+  function frame(now){
+    if(current){hop=0;return}
+    const loose=card.items.filter(it=>!it.done),rest=loose.map(it=>it.p.position.y)
+    loose.forEach((it,i)=>it.p.position.y+=Math.max(0,Math.sin((now-begin)/130+i*1.7))*.22)
+    paint(card)
+    loose.forEach((it,i)=>it.p.position.y=rest[i])
+    hop=requestAnimationFrame(frame)
+  }
+  hop=requestAnimationFrame(frame)
+}
+function preview(card){
+  card.root=createRoom(card.id)
+  card.items=items
+  card.count=items.length
+  paint(card)
+  updateCard(card)
+  const button=$('#'+card.id)
+  button.onclick=()=>{stopHop(card);approach(card)}
+  button.onpointerenter=e=>{if(e.pointerType==='mouse')startHop(card)}
+  button.onpointerleave=()=>stopHop(card)
+}
+// The logo leaves the middle of the loading screen for its place above the house.
+function reveal(){
+  const logo=$('#sign img'),loader=$('#loader'),from=logo.getBoundingClientRect()
+  document.body.classList.replace('loading','arriving')
+  const to=logo.getBoundingClientRect()
+  if(to.height){
+    const x=from.x+from.width/2-to.x-to.width/2,y=from.y+from.height/2-to.y-to.height/2
+    logo.animate([{transform:`translate(${x}px,${y}px) scale(${from.height/to.height})`},{transform:'none'}],
+      {duration:1100,easing:'cubic-bezier(.65,0,.25,1)'})
+  }
+  loader.animate([{opacity:1},{opacity:0}],{duration:900,delay:250,fill:'forwards'}).onfinish=()=>{
+    loader.remove();document.body.classList.remove('arriving')
+  }
+}
+async function boot(){
+  const begin=performance.now()
+  // Let the loading screen reach the display before the heavy 3D work starts.
+  await new Promise(done=>requestAnimationFrame(()=>setTimeout(done)))
+  await Promise.all([$('#sign img').decode().catch(()=>{}),document.fonts.ready])
+  for(const card of cards)preview(card)
+  showYard()
+  $('#house').onclick=openClouds
+  const hush=$('#hush')
+  function showHush(){
+    hush.innerHTML=audio.enabled?icons.sound:icons.mute
+    hush.setAttribute('aria-pressed',String(audio.enabled))
+  }
+  showHush()
+  hush.onclick=()=>{audio.enable(!audio.enabled);showHush()}
+  $('#house').onpointerenter=e=>{if(e.pointerType==='mouse')openClouds()}
+  try{
+    const restart=sessionStorage.getItem('cleaner.restart')
+    sessionStorage.removeItem('cleaner.restart')
+    const card=cards.find(c=>c.id===restart)
+    if(card)enterRoom(card)
+  }catch{}
+  // Long enough to be seen even on a fast machine.
+  await new Promise(done=>setTimeout(done,Math.max(0,1200-(performance.now()-begin))))
+  reveal()
+}
+boot()

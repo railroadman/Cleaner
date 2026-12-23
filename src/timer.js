@@ -34,10 +34,10 @@ export function suspendTimer(){
   accumulated=elapsed()
   startedAt=null
 }
-export function setupTimer(saved,partial,save,signal,kitchen){
+export function setupTimer(saved,partial,save,signal,room){
   active=true
-  recordKey=kitchen?'cleaner.best.kitchen.64':'cleaner.best.64'
-  limitKey=kitchen?'cleaner.limit.kitchen':'cleaner.limit'
+  recordKey={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.64',bath:'cleaner.best.bath.70'}[room]
+  limitKey=room==='living'?'cleaner.limit':'cleaner.limit.'+room
   searches=0;mistakes=0;phase='ready';startedAt=null;accumulated=0;best=0;record=false
   limit.value='0'
   if(saved){
@@ -114,11 +114,12 @@ export function finishTimer(){
 export function saveTimer(){
   return {ms:elapsed(),phase,eligible,record,searches,mistakes}
 }
-export function timerResult(){
+export function timerSummary(){
   const goal=Number(limit.value)*60000
-  const result=goal?(accumulated<=goal?' · В срок':' · Время вышло'):''
-  const personal=record?'Новый рекорд!':best?'Лучшее время '+format(best):''
-  const breakdown=fees()?'<p>Сборка '+format(accumulated-fees())+' · Штраф +'+format(fees())+'</p>':''
-  return '<p>Итоговое время <b>'+format(accumulated)+'</b>'+result+'</p>'+breakdown+
-    '<p>Ошибки '+mistakes+' × 7 с · Поиск '+searches+' × 30 с</p>'+(personal?'<p>'+personal+'</p>':'')
+  const notes=[]
+  if(goal)notes.push(accumulated<=goal?'В срок':'Время вышло')
+  if(fees())notes.push('Штраф +'+format(fees()))
+  if(record)notes.push('Новый рекорд!')
+  else if(best)notes.push('Рекорд '+format(best))
+  return {time:format(accumulated),note:notes.join(' · ')}
 }

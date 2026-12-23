@@ -8,5 +8,7 @@ const js = esbuild.buildSync({
 }).outputFiles[0].text
 const license = fs.readFileSync(path.join(modules,'three/LICENSE'),'utf8')
 const score = fs.readFileSync('src/meanwhile.mp3').toString('base64')
-const html = fs.readFileSync('src/page.html','utf8').replace('<!--music-->',score).replace('<!--bundle-->',()=>'<script>/*\n'+license+'*/\n'+js.replace(/<\/script/gi,'<\\/script')+'</script>')
+const logo = fs.readFileSync('src/logo.webp').toString('base64')
+const final = fs.readFileSync('src/final.webp').toString('base64')
+const html = fs.readFileSync('src/page.html','utf8').replace('<!--music-->',score).replace('<!--logo-->',logo).replace('<!--final-->',final).replace('<!--bundle-->',()=>'<script>/*\n'+license+'*/\n'+js.replace(/<\/script/gi,'<\\/script')+'</script>')
 fs.writeFileSync('index.html',html)

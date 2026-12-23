@@ -5,6 +5,7 @@ from test_room import state
 
 def check(page):
     page.goto(Path("index.html").resolve().as_uri())
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector('.tool')
     assert state(page)['timer']['searches']==0
@@ -24,6 +25,7 @@ def check(page):
     page.wait_for_selector('#timer.over')
     assert state(page)['timer']['searches']==6
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector('#locator')
     assert '03:00' in page.inner_text('#penalty')
@@ -40,6 +42,7 @@ def check(page):
       localStorage.setItem(key,JSON.stringify(d))
     })()""")
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector('#findItem')
     assert '63/64' in page.inner_text('#itemCount')
@@ -61,7 +64,7 @@ def check(page):
     page.mouse.move(762,348,steps=6)
     page.mouse.up()
     page.wait_for_selector('#timer.done')
-    assert page.is_disabled('#findItem')
+    assert 'Осталась уборка' in page.inner_text('#findItem')
     assert not page.is_visible('#locator')
     assert state(page)['items'][11]==7
     assert state(page)['timer']['searches']==1

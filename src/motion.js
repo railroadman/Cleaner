@@ -25,7 +25,8 @@ function syncCursor(){
   cursor.hidden=working||!last||(last.touch&&!cursor.classList.contains('held'))
   if(cursor.hidden)return
   cursor.style.left=last.x+'px'
-  cursor.style.top=last.y+'px'
+  // A held item rides higher above a fingertip (see carry), so the hand follows it up.
+  cursor.style.top=last.y-(last.touch?19:0)+'px'
 }
 const transform=(x,y,a=0,s=1)=>'translate('+x+'px,'+y+'px) rotate('+a+'deg) scale('+s+')'
 export function pointerTool(tool,held=false){

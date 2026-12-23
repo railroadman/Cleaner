@@ -70,7 +70,9 @@ export function label(p,text,x,y,z,w,h,bg='#ffefcb',ink=dark){
     c.fillStyle=ink;c.font='bold 75px Segoe UI, sans-serif';c.textAlign='center';c.textBaseline='middle'
     c.fillText(text,192,60,354)
   })
-  return plane(p,map,x,y,z,w,h)
+  const sign=plane(p,map,x,y,z,w,h)
+  sign.userData.text=text
+  return sign
 }
 
 export const types={
@@ -121,9 +123,9 @@ const hands=[]
 export function setTime(now){
   const s=now.getSeconds(),m=now.getMinutes()+s/60,h=now.getHours()%12+m/60
   const turns=[h/12,m/60,s/60]
-  hands.forEach((hand,i)=>hand.rotation.z=-2*PI*turns[i])
+  hands.forEach((hand,i)=>hand.rotation.z=-2*PI*turns[i%3])
 }
-function dial(p,color,r){
+export function dial(p,color,r){
   cyl(p,color,0,0,0,r,.105).rotation.x=PI/2
   cyl(p,cream,0,0,.056,r*.84,.018).rotation.x=PI/2
   for(let i=0;i<12;i++){
@@ -131,7 +133,7 @@ function dial(p,color,r){
     ball(p,dark,r*.69*Math.sin(a),r*.69*Math.cos(a),.069,r*.04)
   }
   for(const [len,width,ink] of [[.45,.108,dark],[.61,.072,dark],[.72,.039,'#f03828']]){
-    const g=group(p,0,0,.083+.012*hands.length)
+    const g=group(p,0,0,.083+.012*(hands.length%3))
     hands.push(g)
     box(g,ink,0,r*len/2,0,width*r,r*len,.01,.004).castShadow=false
   }

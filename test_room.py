@@ -31,8 +31,38 @@ def play(page):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(Path("index.html").resolve().as_uri())
+    # Loading screen first: the logo in the middle, then it travels to the top.
+    logo=page.locator("#sign img")
+    assert page.is_visible("#loader")
+    middle=logo.bounding_box()
+    assert abs(middle["y"]+middle["height"]/2-852/2)<60,middle
+    page.wait_for_selector("#loader",state="detached")
+    page.wait_for_timeout(500)
+    top=logo.bounding_box()
+    assert top["y"]<40 and abs(top["x"]+top["width"]/2-680)<5,top
+    assert page.is_visible("#house")
+    assert page.evaluate("""()=>{const i=document.querySelector('#sign img');return !!i&&i.naturalWidth>0&&i.alt==='Room to Breathe'}""")
+    house=page.locator("#house").bounding_box()
+    assert house["height"]>852*.45,house
+    # The wind keeps blowing even when the system has animations turned off.
+    page.emulate_media(reduced_motion="reduce")
+    page.reload()
+    page.wait_for_selector("#loader",state="detached")
+    moving=page.locator("#yard").screenshot()
+    page.wait_for_timeout(600)
+    assert page.locator("#yard").screenshot()!=moving
+    page.emulate_media(reduced_motion="no-preference")
+    assert not page.is_visible("#living") and not page.is_visible("#kitchen")
+    page.locator("#house").focus()
+    page.keyboard.press("Enter")
+    assert page.is_visible("#living") and page.is_visible("#kitchen")
+    page.click("#house")
     page.locator("#living").click()
     page.wait_for_selector(".tool")
+    # A slow approach to the house, dissolving into the room.
+    page.wait_for_timeout(500)
+    assert page.is_visible("#lobby") and page.locator("#lobby").evaluate("e=>new DOMMatrix(getComputedStyle(e).transform).a")>1.05
+    page.wait_for_selector("#lobby",state="hidden",timeout=4000)
     mouse = page.mouse
     def click(at):
         mouse.click(*at)
@@ -62,6 +92,7 @@ def play(page):
     page.check("#hints")
     page.click("#ok")
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector(".tool")
     mouse.move(*first)
@@ -99,6 +130,7 @@ def play(page):
     page.wait_for_timeout(700)
     assert page.locator("body.evening").count()==1
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector(".tool")
     assert page.locator("#daylight button").last.get_attribute("aria-pressed")=="true"
@@ -116,6 +148,7 @@ def play(page):
     assert state(page)['items'][17]==initial_layout[17]
     expect(1)
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector('.tool')
     assert not state(page)['opened']
@@ -141,6 +174,7 @@ def play(page):
     tossed=state(page)['items']
     assert tossed[11][6] in (1,2,3,4)
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector('.tool')
     assert state(page)['items']==tossed
@@ -211,6 +245,7 @@ def play(page):
     assert '+00:35' in page.inner_text('dialog')
     page.click("#cancel")
     page.reload()
+    page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector(".tool")
     expect(79)
@@ -227,6 +262,8 @@ def play(page):
 
 def touch(page):
     page.goto(Path("index.html").resolve().as_uri())
+    page.tap("#house")
+    assert page.is_visible("#lobby") and page.is_visible("#kitchen")
     page.locator("#living").click()
     page.wait_for_selector(".tool")
     x,y=centres(page,True)[4]
@@ -258,10 +295,22 @@ def touch(page):
     assert not page.is_visible("#cursor")
     print("Mobile sorting and floor cleaning passed.")
 
+def small(page):
+    page.goto(Path("index.html").resolve().as_uri())
+    page.click("#house")
+    page.wait_for_timeout(700)
+    boxes=[page.locator(part).bounding_box() for part in ("#sign","#living","#kitchen")]
+    for box in boxes:
+        assert box["x"]>=0 and box["x"]+box["width"]<=360 and box["y"]+box["height"]<=512,box
+    sign,living,kitchen=boxes
+    assert sign["y"]+sign["height"]<=living["y"],boxes
+    assert living["x"]+living["width"]<=kitchen["x"],boxes
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader"])
         play(browser.new_page(viewport={"width":1360,"height":852}))
         touch(browser.new_page(viewport={"width":390,"height":844},has_touch=True))
+        small(browser.new_page(viewport={"width":360,"height":512}))
         browser.close()
 

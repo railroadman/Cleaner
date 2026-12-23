@@ -20,16 +20,23 @@ export const kitchenGroups=[
   ['spices','Специи',['Паприка','Карри','Орегано','Корица','Чили'],.17,.21],
   ['grains','Крупы',['Рис','Гречка','Овсянка','Пшено'],.22,.3]
 ]
-const spots=[[-2.4,-1.59],[2.29,-1.75],[4.09,.85],[-2.19,3.39],[1.24,2.94]]
-const crumbs=[[-1.25,.54],[.04,.06],[1.35,.63]]
+const spots=[[-2.4,-1.59],[2.29,-1.75],[4.55,-.05],[-2.19,3.39],[.55,3.3]]
+// The dining table and its chairs take up a circle of floor.
+const table={x:2.95,z:2,r:2.15}
+export const tableTop={r:1.6,y:1.135}
+export const onTable=(x,z)=>Math.hypot(x-table.x,z-table.z)<tableTop.r-.1
+// The camera cannot see the floor just behind the table top.
+const behindTable=(x,z)=>Math.hypot(x+1.24-table.x,z+1.56-table.z)<tableTop.r+.1
+export const underTable=(x,z,r)=>Math.hypot(x-table.x,z-table.z)<table.r+r
+const crumbs=[[-1.25,.54],[.04,.06],[-1.9,.7]]
 export const kitchenFloor=(x,z)=>Math.abs(x)<2.11&&Math.abs(z-.38)<1.02?.055:0
 function clearOfCabinets(x,z,r){
   // Keep the door swing and the space under the exposed tray clear.
-  if(x-r< -2.13&&z+r>.50&&z-r<2.33)return false
+  if(x-r< -2.13&&z+r>.15&&z-r<2.33)return false
   if(x+r> -1.62&&x-r<.49&&z-r< -1.91)return false
   return true
 }
-export const kitchenFits=(x,z,r)=>x>-3.72+r&&x<5.28-r&&z>-2.62+r&&z<4.35-r&&clearOfCabinets(x,z,r)
+export const kitchenFits=(x,z,r)=>x>-3.72+r&&x<5.28-r&&z>-2.62+r&&z<4.35-r&&clearOfCabinets(x,z,r)&&!underTable(x,z,r)&&!behindTable(x,z)
 
 function stove(scene){
   const p=group(scene,-2.68,0,-3.53)
@@ -134,13 +141,15 @@ function counters({scene,zone,slots,props}){
   const tray=group(unit,0,0,1.579)
   const front=box(tray,teal,0,1.026,0,2.084,.476,.121,.034)
   box(tray,mint,0,1.026,.062,1.933,.362,.029,.014)
-  box(tray,oak,0,.965,-.58,1.89,.08,1.046,.018)
+  box(tray,timber,0,.94,-.58,1.9,.05,1.05,.012)
+  box(tray,'#7a4a2c',0,.985,-.58,1.78,.04,.99)
   for(const s of [-1,1]){
-    box(tray,timber,s*.922,1.101,-.58,.051,.211,1.04,.017)
+    box(tray,oak,s*.922,1.085,-.58,.075,.34,1.06,.017)
+    box(tray,steel,s*.975,1.04,-.62,.03,.055,1.1,.01)
     box(tray,brass,s*.688,1.025,.112,.084,.118,.122,.026)
   }
-  box(tray,timber,0,1.101,-1.085,1.84,.211,.043,.012)
-  for(let j=-2;j<=2;j++)box(tray,timber,.298*j,1.059,-.564,.029,.108,.976,.011)
+  box(tray,oak,0,1.085,-1.085,1.85,.34,.065,.012)
+  for(let j=-2;j<=2;j++)box(tray,oak,.298*j,1.045,-.564,.029,.085,.976,.011)
   box(tray,brass,0,1.024,.18,1.452,.074,.078,.029)
   zone(tray,'cutlery',0,1.17,-.39,2.08,.564,1.21)
   const slot=slots.at(-1)
@@ -169,13 +178,15 @@ function counters({scene,zone,slots,props}){
   box(side,cream,(corner+cornerStart)/2,1.383,0,corner-cornerStart,.154,1.497,.05)
   for(let x=1.498;x<2.77;x+=.153)box(side,mint,x,.757,.69,.042,.973,.03,.014)
   for(const x of [start+.055,end-.055])box(side,teal,x,.78,.012,.105,1.077,1.18,.016)
-  box(side,oak,mid,.728,.01,1.626,.07,1.146,.015)
-  const hinge=group(side,start+.067,.767,.697)
-  const panel=box(hinge,teal,.85,0,0,1.695,1.033,.098,.034)
-  box(hinge,mint,.85,0,.05,1.53,.882,.039,.018)
-  ball(hinge,brass,1.48,.273,.111,.068)
+  const shelf=box(side,oak,mid,.43,.04,1.626,.07,1.2,.015)
+  // Hinged on the sink side, so the open door never stands between the camera and the shelf.
+  const hinge=group(side,end-.067,.767,.697)
+  const panel=box(hinge,teal,-.85,0,0,1.695,1.033,.098,.034)
+  box(hinge,mint,-.85,0,.05,1.53,.882,.039,.018)
+  ball(hinge,brass,-1.48,.273,.111,.068)
   props.push({kind:'rackDoor',p:hinge,front:panel,open:false,progress:0,
-    move:f=>{hinge.rotation.y=-PI*.5*f}})
+    // The shelf slides out once the door is clear of it.
+    move:f=>{hinge.rotation.y=PI*.5*f;shelf.position.z=.04+.6*Math.max(0,f*2-1)}})
   box(side,oak,.484,.712,.477,1.751,.103,.93,.03)
   bay(side,'clean',.484,.781,.937,1.866,1.161)
   // Sink and arched tap.
@@ -261,11 +272,11 @@ export function shelve(it){
 }
 function scatter(scene,items){
   const points=[]
-  for(let i=0;i<11;i++)for(let j=0;j<9;j++){
-    const x=-3.192+i*.798,z=-2.123+j*.752
-    if([...spots,...crumbs].some(([a,b])=>Math.hypot(x-a,z-b)<.686))continue
+  for(let i=0;i<15;i++)for(let j=0;j<13;j++){
+    const x=-3.192+i*.58,z=-2.123+j*.515
+    if([...spots,...crumbs].some(([a,b])=>Math.hypot(x-a,z-b)<.62))continue
     if(x>3&&z<-.975)continue
-    if(!clearOfCabinets(x,z,.47))continue
+    if(!clearOfCabinets(x,z,.47)||underTable(x,z,.52)||behindTable(x,z))continue
     points.push([x,kitchenFloor(x,z)+.008,z])
   }
   function take(list){
@@ -274,29 +285,76 @@ function scatter(scene,items){
   const places=[[-1.207,1.467,-3.541],[-.299,1.467,-3.636],[1.967,1.467,-3.569],
     [1.15,1.467,-3.317]]
   const count=kitchenGroups.reduce((n,row)=>n+row[2].length,0)
-  while(places.length<count){
+  // The last sixteen places are on the dining table, filled in by layTable.
+  const onTop=16
+  while(places.length<count-onTop){
     let [x,,z]=take(points)
     x+=(Math.random()-.5)*.092
     z+=(Math.random()-.5)*.082
     places.push([x,kitchenFloor(x,z)+.008,z])
   }
+  for(let n=0;n<onTop;n++)places.push([table.x,tableTop.y+.008,table.z])
   for(const [dest,name,names,r,height] of kitchenGroups){
     types[dest]=[name,name]
     names.forEach((title,i)=>{
       const [x,y,z]=take(places)
       const p=group(scene,x,y,z)
-      const angle=p.rotation.y=['veg','fruit','pans'].includes(dest)?.67+(Math.random()-.5)*1.05+(Math.random()<.5?PI:0):['cutlery','knives','clean'].includes(dest)?Math.random()*PI*2:Math.random()*1.46-.21
+      const angle=p.rotation.y=Math.random()*PI*2
       const visual=group(p,0,0,0)
       kitchenModel(visual,dest,i,title)
       const blob=shadow(p,0,.002,0,r*2.78,r*2.2,.44)
       blob.raycast=()=>{}
-      items.push({p,visual,blob,key:dest,dest,i,title,origin:p.position.clone(),angle,r,height,place:y>1?'counter':'floor',scale:1})
+      items.push({p,visual,blob,key:dest,dest,i,title,origin:p.position.clone(),angle,r,height,place:y>1.3?'counter':y>1?'table':'floor',scale:1})
     })
+  }
+  layTable(items.filter(it=>it.place==='table'))
+}
+// Spreads things over the table top: biggest first, evenly by area, clear of the
+// vase in the middle. The allowed overlap grows only if a free seat is hard to find.
+function layTable(things){
+  const laid=[]
+  for(const it of things.sort((a,b)=>b.r-a.r)){
+    let x,z
+    for(let attempt=0;attempt<300;attempt++){
+      const a=Math.random()*PI*2,d=Math.sqrt(Math.random())*(tableTop.r-it.r*.6)
+      x=table.x+Math.cos(a)*d;z=table.z+Math.sin(a)*d
+      const room=Math.max(.45,.85-attempt*.002)
+      if(d>.2+it.r*.6&&!laid.some(o=>Math.hypot(x-o.origin.x,z-o.origin.z)<(it.r+o.r)*room))break
+    }
+    it.origin.set(x,tableTop.y+.008,z)
+    it.p.position.copy(it.origin)
+    laid.push(it)
+  }
+}
+// A round table with four chairs pushed up to it.
+function dining(scene){
+  const p=group(scene,table.x,0,table.z)
+  shadow(p,0,.008,0,4.9,4.9,.4)
+  cyl(p,timber,0,.07,0,.85,.1,.95,32)
+  cyl(p,timber,0,.56,0,.2,.9,.27,20)
+  cyl(p,oak,0,1.06,0,tableTop.r,.11,tableTop.r,48)
+  cyl(p,cream,0,1.125,0,.97,.02,.97,40)
+  cyl(p,teal,0,1.27,0,.15,.28,.11,20)
+  for(const [x,z,c] of [[0,0,'#f27d86'],[.11,.07,'#ffd45c'],[-.1,.08,'#f7a8c4']]){
+    cyl(p,'#4f9a68',x*.7,1.48,z*.7,.014,.2,.014,8)
+    ball(p,c,x,1.61,z,.085)
+  }
+  for(let i=0;i<4;i++){
+    const a=i*PI/2
+    const chair=group(p,Math.sin(a)*1.74,0,Math.cos(a)*1.74)
+    // Local +z points away from the table, where the back stands.
+    chair.rotation.y=a
+    for(const x of [-.27,.27])for(const z of [-.25,.25])box(chair,timber,x,.31,z,.09,.62,.09,.03)
+    box(chair,oak,0,.66,0,.72,.11,.68,.05)
+    box(chair,mint,0,.73,0,.58,.07,.54,.03)
+    for(const x of [-.29,.29])box(chair,timber,x,1.05,.29,.09,.78,.09,.03)
+    box(chair,oak,0,1.3,.29,.72,.24,.09,.04)
+    box(chair,oak,0,.98,.29,.56,.09,.07,.03)
   }
 }
 export function buildKitchen(ctx){
   const {scene,items,stain,lighting,props}=ctx
-  counters(ctx);fridge(ctx);stove(scene);knifeRack(ctx)
+  counters(ctx);fridge(ctx);stove(scene);knifeRack(ctx);dining(scene)
   const lamp=group(scene,-4.831,4.097,3.331)
   const shade=new T.MeshStandardMaterial({color:'#ffb84c',emissive:'#ff9129',emissiveIntensity:.28})
   box(lamp,brass,-.25,.337,0,.492,.082,.095,.034)

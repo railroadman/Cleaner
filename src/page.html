@@ -48,12 +48,12 @@ svg{width:24px;height:24px;pointer-events:none}
 .implement{position:absolute;pointer-events:none;transform:translate(calc(-1 * var(--x)),calc(-1 * var(--y)));width:var(--size);height:var(--size);filter:drop-shadow(0 4px 3px #42201b40)}
 .implement svg{width:100%;height:100%;overflow:visible;transform-origin:var(--x) var(--y)}
 #cursor{position:fixed;z-index:5}
-.tool-0{--x:24%;--y:15%;--size:clamp(66px,6vw,90px)}
-.tool-0.held{--x:18%;--y:37%;--size:clamp(62px,5.6vw,84px)}
-.tool-1{--x:50%;--y:80%;--size:clamp(104px,9.8vw,150px)}
-.tool-2{--x:46%;--y:63%;--size:clamp(83px,7.5vw,118px)}
-.tool-3{--x:25%;--y:78%;--size:clamp(101px,9.5vw,148px)}
-.tool-4{--x:11%;--y:23%;--size:clamp(100px,9.2vw,142px)}
+.tool-0{--x:24%;--y:15%;--size:clamp(48px,4.3vw,64px)}
+.tool-0.held{--x:50%;--y:53%;--size:clamp(48px,4.3vw,64px)}
+.tool-1{--x:50%;--y:80%;--size:clamp(68px,6.4vw,98px)}
+.tool-2{--x:46%;--y:63%;--size:clamp(56px,5vw,78px)}
+.tool-3{--x:25%;--y:78%;--size:clamp(66px,6.2vw,96px)}
+.tool-4{--x:11%;--y:23%;--size:clamp(66px,6vw,92px)}
 .action-effect,.action-effect b{position:absolute;pointer-events:none}
 .action-effect b{border-radius:100%;box-shadow:0 1px 3px #55352240}
 .action-effect .foam{background:#8ee8ff85;border:2px solid white}
@@ -122,7 +122,7 @@ body{height:100dvh;background-color:#f6edd9}
  #tools{bottom:8px}#float{bottom:120px;gap:4px}
  #view{bottom:168px}#view button:nth-child(3){margin:0}
  #marker{font-size:12px}
- .tool-0,.tool-0.held{--size:56px}.tool-1,.tool-3,.tool-4{--size:88px}.tool-2{--size:74px}
+ .tool-0,.tool-0.held{--size:44px}.tool-1,.tool-3,.tool-4{--size:64px}.tool-2{--size:54px}
  #choices{top:94px;left:10px}
  #choices button{padding:0 7px;min-width:48px;font-size:12px}
  #hint{width:max-content}
@@ -200,56 +200,124 @@ body.evening{background:radial-gradient(ellipse at 50% 45%,#645674,#393c60 57%,#
  #tasks em{font-size:10px}
 }
 @media(max-height:530px){#tasks{max-height:calc(100dvh - 182px)}}
-#lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;touch-action:pan-y;background:radial-gradient(ellipse at 50% 40%,#fffdf3 15%,transparent 80%),radial-gradient(#c2a77c3b 1px,transparent 1.6px) 0 0/21px 21px,#f6ead3}
-#lobby section{margin:auto;width:min(95vw,118vh,1020px);padding:20px 0 5vh;text-align:center}
-#lobby header{display:flex;align-items:center;justify-content:center;gap:8px;color:#237b68;font-size:clamp(22px,3.5vh,34px);font-weight:900;letter-spacing:-1px}
-#lobby header svg{height:1.5em;width:1.5em}
-#lobby h1{margin:1vh 0 4vh;font-size:clamp(32px,6vh,66px);font-weight:850;letter-spacing:-.045em;color:#453633}
-#cards{display:flex;gap:clamp(14px,3vw,32px)}
-.roomCard{display:block;width:50%;min-width:0;border:7px solid #fffdf5;background:#fffdf5;border-radius:30px;box-shadow:0 5px 0 #e6d3b4,0 15px 32px #7542251c;text-align:left;transition:transform .21s,box-shadow .21s;overflow:hidden}
-.roomCard canvas{display:block;width:100%;height:auto;border-radius:23px;background:radial-gradient(ellipse at 50% 42%,#fffbe2,#bde8d6)}
-#kitchen canvas{background:radial-gradient(ellipse at 50% 42%,#fffce0,#ffc293)}
-.roomCard footer{display:flex;justify-content:space-between;align-items:center;padding:clamp(10px,2vh,21px) 5%}
-.roomCard strong{font-size:clamp(21px,3.5vh,33px);font-weight:850;letter-spacing:-.035em}
-.roomCard small{display:block;font-size:clamp(13px,2vh,17px);color:#846953;margin-top:4px}
-.roomCard svg{width:clamp(38px,6vh,58px);height:auto;flex-shrink:0}
-@media(hover:hover){.roomCard:hover{transform:translateY(-6px);box-shadow:0 5px 0 #d6b888,0 24px 42px #764a3128}.roomCard:hover svg{transform:scale(1.08)}}
-.roomCard:active{transform:scale(.98)}
+#lobby{position:fixed;inset:0;display:flex;overflow:auto;touch-action:pan-y;background:linear-gradient(#7cc6ea,#bfe6f2 52%,#ffeecb)}
+#lobby section{position:relative;z-index:1;margin:0 auto auto;width:min(96vw,180vh);padding:10px 0}
+#scenery{position:fixed;inset:0;pointer-events:none}
+#scenery>*{position:absolute}
+.sun{top:6%;right:8%;width:clamp(54px,11vh,104px);aspect-ratio:1;border-radius:50%;background:#ffd85c;box-shadow:0 0 0 14px #ffe58a66,0 0 0 30px #ffefb333}
+.cloud{width:150px;height:42px;border-radius:40px;background:#fff;animation:drift 70s linear infinite}
+.cloud:before,.cloud:after{content:'';position:absolute;bottom:12px;border-radius:50%;background:#fff}
+.cloud:before{left:24px;width:62px;height:56px}.cloud:after{left:74px;width:48px;height:40px}
+.cloud.far{opacity:.7;scale:.6;animation-duration:110s;animation-delay:-50s}
+@keyframes drift{from{transform:translateX(-220px)}to{transform:translateX(calc(100vw + 220px))}}
+#sign{position:relative;z-index:11;text-align:center}
+#loader{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:11vh;pointer-events:auto;background:radial-gradient(#fff8e6,#cfeadb 75%,#a9dccb);color:#1d5c45;font-size:clamp(16px,3vh,24px);font-weight:800}
+#loader i{width:38px;height:38px;border-radius:50%;border:5px solid #1d5c4533;border-top-color:#1d5c45;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.loading #sign h1,.loading #hush,.arriving #sign h1,.arriving #hush{visibility:hidden}
+#sign img{display:block;margin:0 auto;height:clamp(96px,25vh,250px);width:auto;max-width:92vw;object-fit:contain;filter:drop-shadow(0 6px 8px #3a2a1a55)}
+#sign h1{display:inline-block;margin:0;padding:.15em .9em .25em;border-radius:30px;background:#fff4d6;border:3px solid #7a4a2e;color:#7a4a2e;font-size:clamp(12px,2.3vh,21px);font-weight:800}
+#yard{position:fixed;inset:0;width:100%;height:100%}
+#lobby section{pointer-events:none}
+#house,.roomCard{pointer-events:auto}
+#stage{display:grid;grid-template-columns:1fr 2.2fr 1fr;align-items:start;gap:0 8px;margin-top:clamp(6px,3vh,34px)}
+#cards{display:contents}
+#house{position:fixed;border-radius:45% 45% 16px 16px}
+#house:focus-visible{box-shadow:0 0 0 5px #237b68}
+.roomCard canvas{display:block;width:100%;height:auto}
+#hush{position:fixed;z-index:3;right:12px;bottom:12px;width:46px;height:46px;border-radius:50%;background:#fff4d6;border:3px solid #7a4a2e}
+#hush svg{width:26px;height:26px}
+.roomCard{display:block;position:relative;min-width:0;visibility:hidden}
+#living{grid-area:1/1}#kitchen{grid-area:1/3}#bath{grid-area:2/1}
+#stage{row-gap:clamp(34px,6vh,56px)}
+.roomCard{width:100%;max-width:34vh;justify-self:center}
+#bath:before,#bath:after{display:none}
+/* Trail of puffs from each cloud down to the house */
+.roomCard:before,.roomCard:after{content:'';position:absolute;border-radius:50%;background:#fff;top:100%}
+.roomCard:before{width:26px;height:26px;margin-top:8px}
+.roomCard:after{width:15px;height:15px;margin-top:40px}
+#living:before{right:16%}#living:after{right:5%}
+#kitchen:before{left:16%}#kitchen:after{left:5%}
+.bubble{display:block;position:relative;padding:12px;border-radius:64px;background:#fff;filter:drop-shadow(0 8px 6px #3a5a7a40);opacity:0;transform:translate(var(--from),90px) scale(.3);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s,filter .2s}
+#living,#bath{--from:45%}#kitchen{--from:-45%}
+/* Bumps that make the bubble a cloud */
+.bubble:before,.bubble:after{content:'';position:absolute;border-radius:50%;background:#fff}
+.bubble:before{width:46%;aspect-ratio:1.5;left:12%;top:-9%}
+.bubble:after{width:34%;aspect-ratio:1.3;right:13%;top:-6%}
+.bubble canvas{position:relative;z-index:1;border-radius:52px;background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#a9dccb 72%,#8cc7b4)}
+#bath canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#cbd6fb 72%,#aebcf0)}
+#kitchen canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#ffcf9f 72%,#f5b47d)}
+.roomCard footer{position:absolute;z-index:2;left:50%;bottom:2px;transform:translateX(-50%);display:flex;align-items:baseline;gap:.6em;white-space:nowrap;padding:.3em 1em .4em;border-radius:40px;background:#7a4a2e;color:#fff4d6;transition:transform .2s,background .2s}
+.roomCard strong{font-size:clamp(15px,3vh,27px);font-weight:850}
+.roomCard small{font-size:clamp(11px,1.8vh,15px);color:#f3d9a8}
+.roomCard:focus-visible .bubble{box-shadow:0 0 0 5px #237b68}
+.open .roomCard{visibility:visible}
+.open .bubble{opacity:1;transform:none;animation:bob 4s ease-in-out infinite}
+.open #kitchen .bubble{animation-delay:-2s}
+@keyframes bob{50%{translate:0 -9px}}
+@media(hover:hover){
+ .roomCard:hover{z-index:1}
+ .roomCard:hover .bubble{filter:drop-shadow(0 0 16px #ffd85c)}
+ .roomCard:hover footer{transform:translateX(-50%) scale(1.09);background:#237b68}
+}
 @media(max-aspect-ratio:4/5){
- #cards{flex-direction:column;gap:2.2vh}
- #lobby section{width:min(88vw,41vh);padding:12px 0 18px}
- #lobby h1{font-size:clamp(24px,3.8vh,42px);margin:.5vh 0 2.2vh}
- #lobby header{font-size:2.6vh}
- .roomCard{width:100%;border-width:5px;border-radius:23px}
- .roomCard footer{padding:1vh 5%}
- .roomCard strong{font-size:clamp(19px,2.65vh,28px)}
- .roomCard small{font-size:clamp(12px,1.7vh,16px);margin-top:1px}
- .roomCard svg{width:4.7vh}
+ #sign img{height:clamp(90px,19vh,200px)}
+ #stage{grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+ #living{grid-area:1/1}
+ #kitchen{grid-area:1/2}
+ #bath{position:fixed;left:0;right:0;bottom:16px;margin:auto;width:min(40vw,21vh)}
+ .roomCard{max-width:none}
+ .roomCard footer{flex-direction:column;align-items:center;gap:0;line-height:1.2;bottom:-10px}
+ .roomCard:before,.roomCard:after{display:none}
+ .bubble{border-radius:44px;padding:7px}
+ #living,#kitchen{--from:0%}
+ .bubble canvas{border-radius:38px}
 }
 @media(max-height:530px){
- #lobby header{display:none}
- #lobby section{padding:8px 0 12px;width:min(93vw,137vh)}
- #lobby h1{font-size:7vh;margin:0 0 2vh}
- .roomCard footer{padding:5px 6%}
- .roomCard strong{font-size:18px}
- .roomCard small{margin-top:0}
+ #sign h1{display:none}
+ #stage{margin-top:14px}
+ .bubble{padding:7px;border-radius:40px}
+ .bubble canvas{border-radius:34px}
 }
+.loading #sign img{position:fixed;left:50%;top:46%;translate:-50% -50%;height:auto;width:min(86vw,84vh,760px)}
+@media(prefers-reduced-motion:reduce){.cloud,.open .bubble{animation:none}.bubble{transition:none}}
 @media(max-width:375px){#actions{gap:3px}.round{width:32px;height:32px}}
 @media(max-width:335px){#actions{right:5px;gap:2px}.round{width:30px;height:30px}}
+#shelfName{position:fixed;z-index:6;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;padding:6px 14px;border-radius:999px;background:#fffdf8;color:#4a3b5c;font-weight:700;font-size:14px;box-shadow:0 4px 14px #3b2a4a33}
+#shelfName[hidden]{display:none}
+dialog.win[open]{position:fixed;left:50%;top:50%;translate:-50% -50%;margin:0;padding:0;border:0;width:clamp(290px,calc(min(100vw,160vh)*.205),92vw);max-width:none;max-height:none;aspect-ratio:976/935;overflow:visible;container-type:size;border-radius:0;box-shadow:none;background:url(data:image/webp;base64,<!--final-->) center/100% 100%;text-align:center;line-height:1.15;color:#1f4a17;font-family:Georgia,'Times New Roman',serif;animation:pop .6s cubic-bezier(.3,1.5,.5,1) both;filter:drop-shadow(0 8px 18px #3a2a1a66)}
+dialog.win::backdrop{background:none;backdrop-filter:none}
+dialog.win>h2{position:absolute;left:0;right:0;top:27.5%;font-size:11cqw;font-weight:700}
+dialog.win>div{position:static}
+.score{position:absolute;top:62%;width:38%;margin:0;transform:translateX(-50%);font-weight:700}
+.score b{display:block;font-size:10.5cqw;font-variant-numeric:tabular-nums}
+.score small{display:block;white-space:nowrap;letter-spacing:-.02em;font:600 2.7cqw 'Segoe UI',Arial,sans-serif;color:#8a4b1c}
+dialog.win>footer{position:absolute;left:9%;right:9%;top:81%;height:15%;margin:0;gap:3cqw;align-items:center}
+dialog.win>footer button{height:80%;padding:0 1cqw;border-radius:8cqw;white-space:nowrap;font:700 4cqw Georgia,'Times New Roman',serif;background:#22501c;color:#fdf1d8;box-shadow:0 1cqw 0 #12330f}
+dialog.win>footer #cancel{flex:.6;background:#fdf1d8;color:#22501c;border:.5cqw solid #22501c}
+dialog.win>i{position:absolute;top:-30%;width:2cqw;height:3cqw;border-radius:2px;pointer-events:none;animation:fall linear infinite}
+@keyframes pop{from{opacity:0;scale:.5}}
+@keyframes fall{from{opacity:0}15%,75%{opacity:1}to{opacity:0;transform:translate(6cqw,150cqh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){dialog.win>i{display:none}dialog.win[open]{animation:none}}
 </style></head>
-<body>
-<main id="lobby"><section>
-<header><svg viewBox="0 0 40 40"><path d="M5 18 19 6l14 12v15a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3" fill="#51bfa7"/><path d="M2 19 19 4l17 15" fill="none" stroke="#257869" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path fill="white" d="M18 14Q19 24 28 24Q19 25 18 34Q17 25 8 24Q17 24 18 14"/><path fill="#ffbc49" d="M32 0Q32 7 39 8Q32 9 32 16Q31 9 25 8Q31 7 32 0"/></svg>Cleaner</header>
-<h1>Где уберёмся?</h1>
-<div id="cards"><button class="roomCard" id="living">
+<body class="loading">
+<main id="lobby"><div id="scenery" aria-hidden="true"><i class="sun"></i><i class="cloud" style="top:12%"></i><i class="cloud far" style="top:30%"></i>
+</div><canvas id="yard" aria-hidden="true"></canvas>
+<button id="hush" title="Звук" aria-label="Звук" aria-pressed="true"></button>
+<section>
+<div id="loader" role="status"><i></i>Загрузка…</div>
+<div id="sign"><img src="data:image/webp;base64,<!--logo-->" alt="Room to Breathe"><h1>Где уберёмся?</h1></div>
+<div id="stage"><button id="house" aria-expanded="false" aria-label="Выбрать комнату"></button>
+<div id="cards"><button class="roomCard" id="living"><span class="bubble">
   <canvas width="740" height="564" aria-hidden="true"></canvas>
-  <footer><span><strong>Гостиная</strong><small></small></span>
-  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#278774"/><path d="M14 24h19m-8-8 8 8-8 8" stroke="white" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></footer>
-</button><button class="roomCard" id="kitchen">
+  <footer><strong>Гостиная</strong><small></small></footer>
+</span></button><button class="roomCard" id="kitchen"><span class="bubble">
   <canvas width="740" height="564" aria-hidden="true"></canvas>
-  <footer><span><strong>Кухня</strong><small></small></span>
-  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#278774"/><path d="M14 24h19m-8-8 8 8-8 8" stroke="white" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></footer>
-</button></div>
+  <footer><strong>Кухня</strong><small></small></footer>
+</span></button><button class="roomCard" id="bath"><span class="bubble">
+  <canvas width="740" height="564" aria-hidden="true"></canvas>
+  <footer><strong>Ванная</strong><small></small></footer>
+</span></button></div></div>
 </section></main>
 <div id="playfield" hidden>
 <canvas id="room" aria-label="Трёхмерная гостиная"></canvas>
@@ -267,6 +335,7 @@ body.evening{background:radial-gradient(ellipse at 50% 45%,#645674,#393c60 57%,#
 <button id="findItem" title="Найти вещь со штрафом 30 секунд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Найти вещь</span><b>+30 с</b></button>
 <div id="tasks" hidden></div></section>
 <div id="locator" role="status" hidden><span></span></div>
+<div id="shelfName" hidden></div>
 <div id="burst"></div><div id="marker" hidden></div>
 <div id="actions"></div><div id="view" class="panel"></div>
 <div id="daylight" class="panel" role="group" aria-label="Освещение">

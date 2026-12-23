@@ -26,6 +26,7 @@ def play(page):
     page.goto(Path('index.html').resolve().as_uri())
     assert page.is_visible('#lobby') and not page.is_visible('#room')
     assert not living(page) and not state(page)
+    page.click('#house')
     page.click('#kitchen')
     rows=state(page)['items']
     assert len(rows)==64 and len(state(page)['tasks'])==11
@@ -40,6 +41,7 @@ def play(page):
     assert len(misplaced)==12 and all(targets[i]!=key for i,key in misplaced)
     for key in ['cups','grains','spices','jars']:
         assert sum(place==key for _,place in misplaced)==3
+    assert sum(r[5]=='table' for r in rows)>=12
     poses={r[6] for r in rows if r[5]=='floor'}
     assert 4 in poses and poses.intersection({1,2,3})
     assert len(categories)==13 and sum(r[0] for r in categories)==64
@@ -48,6 +50,7 @@ def play(page):
     assert state(page)['timer']['searches']==1 and state(page)['timer']['ms']>=30000
     page.click('#rooms')
     frozen=state(page)
+    assert page.is_visible('#living')
     page.click('#living')
     assert page.locator('.tool:visible').count()==5
     assert living(page)['timer']['phase']=='ready' and not living(page)['evening']
@@ -55,6 +58,7 @@ def play(page):
     page.click('#rooms')
     other=living(page)
     assert state(page)==frozen
+    page.click('#house')
     page.click('#kitchen')
     assert state(page)['evening'] and state(page)['found']==0
     assert state(page)['timer']['ms']-frozen['timer']['ms']<750
@@ -80,9 +84,11 @@ def play(page):
     drag(17,.06,closed_handle)
     assert state(page)['items'][17]==rows[17] and not state(page)['furniture']['drawer']
     page.reload()
+    page.click('#house')
     page.click('#kitchen')
+    page.wait_for_selector('#lobby',state='hidden')
     assert state(page)['furniture']==dict(drawer=False,rackDoor=True)
-    toggle(project(-2.963,.767,2.283))
+    toggle(project(-2.963,.767,.578))
     toggle(closed_handle)
     assert state(page)['furniture']==dict(drawer=True,rackDoor=False)
     print('Drainer cabinet, independent drawer, blocked drop and reload passed.')
@@ -117,19 +123,20 @@ def play(page):
         if i==32:
             saved=state(page)
             page.reload()
+            page.click('#house')
             page.click('#kitchen')
             assert state(page)['items']==saved['items']
             assert state(page)['timer']['searches']==1
             assert state(page)['timer']['mistakes']==3
     assert state(page)['timer']['mistakes']==3
-    assert page.is_visible('#timer.done') and page.is_disabled('#findItem')
+    assert page.is_visible('#timer.done') and 'Осталась уборка' in page.inner_text('#findItem')
     assert page.evaluate("!!localStorage.getItem('cleaner.best.kitchen.64')")
     assert not page.evaluate("localStorage.getItem('cleaner.best.64')")
     print('All 64 kitchen items and 13 destinations passed.')
     for tool,points in [
-        (1,[(-2.4,0,-1.59),(2.29,0,-1.75),(4.09,0,.85),(-2.19,0,3.39),(1.24,0,2.94)]),
+        (1,[(-2.4,0,-1.59),(2.29,0,-1.75),(4.55,0,-.05),(-2.19,0,3.39),(.55,0,3.3)]),
         (2,[(-5.07,3.549,.887),(-5.07,2.511,-.745),(.383,1.468,-3.267)]),
-        (3,[(-1.25,.066,.54),(.04,.066,.06),(1.35,.066,.63)])]:
+        (3,[(-1.25,.066,.54),(.04,.066,.06),(-1.9,.066,.7)])]:
         page.locator('.tool').nth(tool).click()
         for point in points:
             mouse.click(*project(*point))
@@ -139,8 +146,8 @@ def play(page):
     assert page.inner_text('#percent')=='100%'
     assert '+00:51' in page.inner_text('dialog')
     page.click('#cancel')
-    page.click('#rooms')
     assert living(page)==other
+    page.click('#house')
     page.click('#kitchen')
     assert page.inner_text('#percent')=='100%'
     page.locator('#actions button').last.click()
@@ -154,6 +161,7 @@ def play(page):
 
 def legacy(page):
     page.goto(Path('index.html').resolve().as_uri())
+    page.click('#house')
     page.click('#kitchen')
     data=state(page)
     data.update(version=6,items=[None]*65,found=62)
@@ -166,6 +174,7 @@ def legacy(page):
         page.click('#rooms')
         page.evaluate("v=>localStorage.setItem('cleaner.kitchen.1',JSON.stringify(v))",data)
         page.reload()
+        page.click('#house')
         page.click('#kitchen')
         return state(page)
     saved=load()
@@ -179,6 +188,7 @@ def legacy(page):
 
 def touch(page):
     page.goto(Path('index.html').resolve().as_uri())
+    page.tap('#house')
     page.tap('#kitchen')
     page.tap('#findItem')
     page.wait_for_selector('#locator')
@@ -191,7 +201,7 @@ def touch(page):
         session.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':points})
     assert isinstance(state(page)['items'][0],int)
     page.tap('#rooms')
-    assert page.is_visible('#lobby')
+    assert page.is_visible('#lobby') and page.is_visible('#kitchen')
     page.tap('#kitchen')
     assert page.inner_text('#percent')=='1%'
     print('Touch selection, kitchen drag and resume passed.')

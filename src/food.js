@@ -155,37 +155,38 @@ function produce(p,key,i){
 }
 function preserves(p,i){
   const cap=['#cf373e','#3e8d45','#e8930a','#cf3421'][i]
-  const glass=new T.MeshStandardMaterial({color:'#b9f4ff',transparent:true,opacity:.23,roughness:.12,depthWrite:false,side:T.DoubleSide})
-  const shell=profile(p,[[0,.009],[.176,.009],[.207,.028],[.218,.077],[.218,.354],[.208,.409],[.169,.448],[.169,.499]],glass)
+  const glass=new T.MeshStandardMaterial({color:'#c9f3ff',transparent:true,opacity:.3,roughness:.08,depthWrite:false,side:T.DoubleSide})
+  // Wide body, rounded shoulder and a narrow threaded neck: a preserving jar.
+  const shell=profile(p,[[0,.006],[.17,.006],[.204,.022],[.216,.06],[.216,.337],[.2,.386],[.143,.43],[.143,.502]],glass)
   shell.renderOrder=2
-  for(const y of [.037,.401,.463])band(p,'#bee7e5',y,y===.463?.172:.203,.009)
-  const liquid=new T.MeshStandardMaterial({color:['#a90c36','#b7ce4b','#ff9304','#ff7345'][i],transparent:true,opacity:[.67,.24,.78,.24][i],roughness:.2,depthWrite:false})
-  cyl(p,liquid,0,.21,0,.197,.335).renderOrder=1
+  for(const [y,r] of [[.022,.204],[.362,.209],[.445,.146],[.47,.146]])band(p,'#e4fbff',y,r,.008)
+  const liquid=new T.MeshStandardMaterial({color:['#a90c36','#b7ce4b','#ff9304','#ff7345'][i],transparent:true,opacity:[.8,.28,.82,.28][i],roughness:.2,depthWrite:false})
+  cyl(p,liquid,0,.187,0,.194,.31).renderOrder=1
   if(i===1){
     for(let j=0;j<5;j++){
       const g=group(p,0,0,0)
       g.rotation.y=j*2*PI/5
-      ball(g,j%2?'#698e13':'#377419',.116,.218,0,.066,.175,.071).rotation.x=.23
-      for(let k=-1;k<=1;k++)ball(g,'#a6c644',.18,.211+k*.073,0,.012)
+      ball(g,j%2?'#698e13':'#377419',.116,.197,0,.066,.165,.071).rotation.x=.23
+      for(let k=-1;k<=1;k++)ball(g,'#a6c644',.18,.19+k*.069,0,.012)
     }
   }else if(i===2){
-    cyl(p,'#fc9b09',0,.177,0,.158,.269)
-    for(let j=0;j<8;j++)ball(p,'#ffe765',.173*Math.sin(j),.068+j*.038,.173*Math.cos(j),.025)
+    for(let j=0;j<8;j++)ball(p,'#ffe765',.17*Math.sin(j),.068+j*.032,.17*Math.cos(j),.022)
   }else{
     for(let j=0;j<10;j++){
       const a=j*PI*.52
-      ball(p,i?'#f63210':j%2?'#db1236':'#ff4262',.109*Math.cos(a),.112+j*.026,.109*Math.sin(a),.083)
+      ball(p,i?'#f63210':j%2?'#db1236':'#ff4262',.109*Math.cos(a),.098+j*.023,.109*Math.sin(a),.08)
     }
   }
-  for(let j=0;j<3;j++){
+  // Glints on both sides of the glass keep it readable from any angle.
+  for(const a of [.62,-.62,PI+.62]){
     const g=group(p,0,0,0)
-    g.rotation.y=j*2*PI/3+.19
-    for(const [y,h] of [[.252,.204],[.097,.042]])ball(g,'#f3ffff',0,y,.218,.014,h/2,.006)
+    g.rotation.y=a
+    for(const [y,h] of [[.235,.19],[.088,.04]])ball(g,'#ffffff',0,y,.217,.014,h/2,.006)
   }
-  cyl(p,cap,0,.505,0,.196,.075)
-  for(let j=0;j<20;j++)ball(p,j%2?cap:cream,.195*Math.cos(j*PI/10),.507,.195*Math.sin(j*PI/10),.009,.029,.009)
-  band(p,cream,.543,.164,.009)
-  band(p,cap,.477,.193,.012)
+  label(p,['Варенье','Огурцы','Мёд','Томаты'][i],0,.19,.228,.27,.12)
+  cyl(p,metal,0,.522,0,.162,.058)
+  cyl(p,cap,0,.558,0,.166,.022)
+  band(p,metal,.497,.162,.01)
 }
 function fryingPan(p,i){
   const r=[.292,.254,.309,.315,.265,.245,.325][i],h=[.131,.122,.062,.233,.201,.085,.114][i]
