@@ -2,6 +2,12 @@
 const defaults={effects:80,nature:18,rain:23,music:22}
 const preferences='cleaner.mix'
 const random=(a,b)=>a+(b-a)*Math.random()
+// What the garage groups are made of.
+const stuff={}
+for(const [made,groups] of Object.entries({
+  metal:'wrench driver pliers measure saw fastener socket heavy tyrekit',
+  wood:'hammer',rubber:'wheel wash',plastic:'supply power battery fluid part care scrub',cloth:'cloth wear'
+}))for(const group of groups.split(' '))stuff['g-'+group]=made
 
 export class RoomSound{
   constructor(){
@@ -79,15 +85,42 @@ export class RoomSound{
     this.nextPad=c.currentTime
     this.nextDrop=c.currentTime+2
     this.chord=0
+    // Leaves beyond the garage door: silent elsewhere, on the nature slider.
+    const leaves=this.buses.leaves=c.createGain()
+    leaves.gain.value=0
+    leaves.connect(this.buses.nature)
+    this.air(.52,3300,.022,.13,'leaves')
+    this.air(.78,4700,.014,.23,'leaves')
+    this.nextGust=c.currentTime+.4
+    this.nextFar=c.currentTime+2.6
     this.place(this.spot)
   }
   place(spot){
     this.spot=spot
     if(!this.yard)return
-    const t=this.ctx.currentTime,yard=spot==='yard'
+    const t=this.ctx.currentTime,yard=spot==='yard',garage=spot==='garage'
     this.yard.gain.setTargetAtTime(yard?1:0,t,yard?.3:.07)
     this.echoOut.gain.setTargetAtTime(yard?.38:0,t,yard?.2:.05)
-    for(const id of ['rain','music'])this.buses[id].gain.setTargetAtTime(yard?0:this.levels[id]/100,t,.3)
+    this.buses.leaves.gain.setTargetAtTime(garage?1:0,t,garage?.3:.07)
+    for(const id of ['rain','music'])this.buses[id].gain.setTargetAtTime(yard||this.dry(id)?0:this.levels[id]/100,t,.3)
+  }
+  // It does not rain at the garage, wherever the slider stands.
+  dry(id){return id==='rain'&&this.spot==='garage'}
+  // Gusts in the leaves and birds far off, outside the garage.
+  outdoors(t){
+    if(this.nextGust<t+.7){
+      const at=Math.max(t,this.nextGust)
+      this.voice('leaves','noise',[2800,4600,3000],.045,at,random(1.5,2.8),.7,random(.2,.8))
+      this.nextGust=at+random(2.5,6)
+    }
+    if(this.nextFar<t+.7){
+      const at=Math.max(t,this.nextFar),pan=random(.25,.85),f=random(2700,3500)
+      for(let i=0,n=Math.floor(random(3,6));i<n;i++){
+        this.voice('leaves','sine',[f,f*random(1.1,1.25),f*.92],.0055,at+i*.2,.11,.03,pan)
+        this.voice('leaves','sine',[f,f*.95],.0018,at+i*.2+.19,.14,.04,pan*.4)
+      }
+      this.nextFar=at+random(4,9)
+    }
   }
   lullaby(t){
     const level=this.levels.music/22
@@ -124,7 +157,7 @@ export class RoomSound{
   volume(id,level){
     this.levels[id]=level
     this.start()
-    if(this.ctx)this.buses[id].gain.setTargetAtTime(level/100,this.ctx.currentTime,.018)
+    if(this.ctx)this.buses[id].gain.setTargetAtTime(this.dry(id)?0:level/100,this.ctx.currentTime,.018)
     try{localStorage.setItem(preferences,JSON.stringify(this.levels))}catch{}
   }
   route(node,bus,pan,level){
@@ -227,6 +260,7 @@ export class RoomSound{
     const t=this.ctx.currentTime
     if(document.hidden||!this.enabled)return
     if(this.spot==='yard')this.lullaby(t)
+    if(this.spot==='garage')this.outdoors(t)
     if(this.nextBird<t+.68){
       const at=Math.max(t,this.nextBird),pan=random(-.85,-.18),f=random(1950,2460)
       for(let i=0,n=Math.floor(random(2,5));i<n;i++){
@@ -238,6 +272,32 @@ export class RoomSound{
       this.nextBird=at+random(6.7,13.8)
     }
   }
+  // A small hall clapping and whistling: the claps swell, hold and thin out.
+  applause(at){
+    const c=this.ctx,rate=c.sampleRate,seconds=5.5
+    const hall=c.createBuffer(2,Math.round(rate*seconds),rate)
+    const sides=[hall.getChannelData(0),hall.getChannelData(1)]
+    const swell=s=>Math.min(1,s/.5)*Math.min(1,Math.max(0,(seconds-s)/2.2))
+    for(let i=0;i<520;i++){
+      const when=Math.random()*(seconds-.08),side=Math.random()
+      // Each pair of hands rings at its own pitch.
+      const turn=2*Math.PI*random(800,2600)/rate,hold=random(.86,.93)
+      const strength=random(.05,.16)*swell(when),decay=random(.004,.011)*rate
+      const a=2*hold*Math.cos(turn),b=hold*hold,start=Math.floor(when*rate)
+      for(let n=0,y1=0,y2=0;n<decay*5;n++){
+        const y=random(-1,1)*(1-hold)*Math.exp(-n/decay)+a*y1-b*y2
+        y2=y1;y1=y
+        sides[0][start+n]+=y*strength*(1-side)*3
+        sides[1][start+n]+=y*strength*side*3
+      }
+    }
+    const src=c.createBufferSource()
+    src.buffer=hall
+    this.route(src,'effects',0,.9)
+    src.start(at)
+    for(const [delay,pan] of [[.5,-.5],[1.7,.55],[2.6,0]])
+      this.voice('effects','sine',[1500,2600,2450,1900],.02,at+delay,.55,.06,pan)
+  }
   play(name,material='',pan=0){
     if(!this.enabled||!this.ctx||document.hidden||this.levels.effects===0)return
     const t=this.ctx.currentTime+.005
@@ -245,6 +305,40 @@ export class RoomSound{
     const note=(hz,gain,delay,len)=>v('sine',[hz],gain,delay,len)
     const noise=(f,gain,delay,len,attack=.015,q)=>v('noise',f,gain,delay,len,attack,q)
     const cloth=['shirt','shorts','cap','wear','plush','pillow','linen','socks','jeans','sweater'].includes(material)
+    const click=(delay,gain=.17)=>{noise([4300,3100],gain,delay,.024,.001,3);note(2150,gain*.22,delay,.045)}
+    // Picking up and putting down garage things.
+    const handling={
+      'pick metal':()=>{noise([5200,3600],.11,0,.06,.002);note(2350,.045,0,.22);note(3730,.024,.006,.16)},
+      'place metal':()=>{
+        noise([3400,2200],.18,0,.05,.002);v('sine',[190,110],.09,0,.1)
+        note(1180,.07,0,.62);note(2710,.038,.002,.46);note(4310,.018,.004,.28)
+      },
+      'pick wood':()=>{v('triangle',[420,330],.075,0,.09,.004);noise([1100,800],.14,0,.06,.003,1.6)},
+      'place wood':()=>{
+        v('triangle',[240,185],.16,0,.14,.003);v('sine',[640,560],.07,0,.07,.002)
+        noise([1500,700],.17,0,.06,.002,1.2);v('triangle',[225,190],.045,.11,.08,.003)
+      },
+      'pick rubber':()=>{v('sine',[130,205],.09,0,.14,.02);noise([420,560],.12,0,.13,.03)},
+      'place rubber':()=>{
+        v('sine',[118,52],.24,0,.24);noise([300,140],.2,0,.15,.006);v('sine',[105,60],.08,.17,.14,.008)
+      },
+      'pick plastic':()=>{noise([2900,2500],.15,0,.045,.002,2.4);v('triangle',[880,980],.04,.004,.08,.003)},
+      'place plastic':()=>{
+        v('triangle',[540,410],.1,0,.085,.002);noise([2300,1500],.2,0,.055,.002,1.6)
+        v('triangle',[610,500],.045,.075,.06,.002)
+      },
+      'pick cloth':()=>{noise([900,2300,1300],.17,0,.24,.07,.6);noise([3600,2700],.06,.07,.17,.05)},
+      'place cloth':()=>{
+        noise([1300,480],.23,0,.26,.04,.55);noise([2900,1700],.07,.06,.2,.06);v('sine',[130,80],.045,.02,.12,.02)
+      },
+      'pick ratchet':()=>{for(let i=0;i<7;i++)click(i*.048)},
+      'place ratchet':()=>{
+        v('sine',[200,100],.13,0,.12);note(1400,.04,0,.3)
+        for(let i=0;i<4;i++){click(.09+i*.055);click(.4+i*.045,.14)}
+      }
+    }
+    const own=handling[name+' '+(material==='ratchet'?material:stuff[material])]
+    if(own){own();return}
     switch(name){
       case 'pick':
         noise([640,1900,960],cloth?.18:.10,0,.21,.06)
@@ -282,8 +376,44 @@ export class RoomSound{
           noise([3200,1860],.069,time,.054,.007)
         }
         break
+      case 'shopvac':
+        noise([240,720,780,760,220],.3,0,.95,.17,.5)
+        v('triangle',[58,122,126,120,55],.11,0,.94,.15)
+        v('sine',[210,455,462,450,180],.035,0,.92,.15)
+        for(let i=0;i<12;i++)noise([random(1400,3400)],.09,.1+i*.065,.035,.002,3)
+        break
+      case 'sponge':
+        for(let i=0;i<4;i++){
+          noise(i%2?[1250,620]:[600,1350],.17,i*.22,.25,.08,1.1)
+          for(let k=0;k<5;k++){const hz=random(700,1900);v('sine',[hz,hz*1.7],random(.018,.04),i*.22+k*.043,.05,.004)}
+        }
+        noise([5200,6400],.045,.1,.82,.25)
+        break
+      case 'solvent':
+        for(const time of [0,.24,.48,.72]){
+          noise([6800,8200,5600],.16,time,.13,.008)
+          for(let k=0;k<4;k++)noise([random(3000,5200)],.03,time+.12+k*.022,.018,.002,5)
+        }
+        break
+      case 'washer':
+        noise([1900,4800,5400,5200,2400],.27,0,.96,.05,.55)
+        v('triangle',[115,228,234,230,108],.08,0,.94,.09)
+        for(let i=0;i<14;i++)noise([random(900,2200)],.07,.08+i*.06,.05,.004,1.4)
+        break
       case 'open':
       case 'close':
+        // A loaded workbench drawer: rollers, a low rumble, the stop and the tools inside.
+        if(material.startsWith('drawer-')){
+          const out=name==='open'
+          noise(out?[240,420,330]:[330,430,230],.22,0,.44,.07,.7)
+          noise(out?[1500,2100]:[2100,1400],.035,0,.42,.09,1.4)
+          v('sawtooth',out?[62,94,80]:[90,84,55],.022,0,.43,.06)
+          for(let i=0;i<5;i++)noise([2600,1900],.05,.05+i*.075,.03,.002,3)
+          v('sine',[150,62],out?.15:.23,.41,.2,.004)
+          noise([700,260],out?.1:.2,.41,.11,.003)
+          for(const [i,hz] of [1650,2480,2050].entries())note(hz,.016,.43+i*.035,.14)
+          break
+        }
         noise([610,990],.081,0,.38,.08)
         v('triangle',name==='open'?[265,327,311]:[302,242,176],.031,0,.345,.084)
         v('sine',[218,94],.142,name==='open'?0:.365,.16)
@@ -301,6 +431,7 @@ export class RoomSound{
         break
       case 'win':
         for(const [i,hz] of [392,493.88,587.33,783.99].entries())note(hz,.108,.82+i*.13,.88)
+        this.applause(t+1.2)
         break
     }
   }

@@ -32,8 +32,51 @@ export const tools=[
  <g stroke="#267677"><circle cx="49" cy="30" r="12" fill="none" stroke-width="5"/>
  <path fill="#63cdbc" d="M17 22h32v27q-16 6-31 0l-1-10L4 18l6-3 10 10Z"/>
  <ellipse cx="33" cy="22" rx="16" ry="4" fill="#3ca398"/><path fill="#fcca55" d="M2 19 11 9l4 6-9 8Z"/>
- <path fill="#d6fff8" stroke="none" d="M34 28q-15 17 0 18 14-2 0-18"/></g>`)]
+ <path fill="#d6fff8" stroke="none" d="M34 28q-15 17 0 18 14-2 0-18"/></g>`)],
+ ['Пылесос','Соберите промышленным пылесосом мусор и пыль',draw(`
+ <g stroke="#27434d">
+ <path fill="#f2a22c" d="M29 25q0-13 14-13t14 13Z"/>
+ <path fill="none" d="M37 13q6-7 12 0"/>
+ <rect x="29" y="24" width="28" height="28" rx="6" fill="#b9c7cf"/>
+ <path fill="#eef4f6" stroke="none" d="M35 29h4v18h-4z"/>
+ <circle cx="36" cy="55" r="5" fill="#353f49"/><circle cx="50" cy="55" r="5" fill="#353f49"/>
+ <g class="handle"><path fill="none" d="M31 34C13 22 8 34 13 51" stroke-width="9"/><path fill="none" stroke="#64747e" d="M31 34C13 22 8 34 13 51" stroke-width="4"/></g>
+ <path fill="#353f49" d="M3 59l5-9h10l5 9Z"/></g>`)],
+ ['Губка','Намыльте грязные части машины губкой',draw(`
+ <g stroke="#a46d12"><path fill="#ffd447" d="M8 30Q8 24 15 24l34-2q8 0 8 7l-1 19q0 6-7 7l-33 2q-8 0-8-7Z"/>
+ <path fill="#ffe88a" d="M11 30q21-7 43-2-20 10-43 2Z"/>
+ <g fill="#e0a81c" stroke="none"><circle cx="20" cy="42" r="3"/><circle cx="31" cy="49" r="2"/><circle cx="38" cy="39" r="2.6"/><circle cx="48" cy="45" r="3.2"/></g></g>
+ <g class="glint" fill="#e6fbff" stroke="#4fa9d2"><circle cx="46" cy="14" r="7"/><circle cx="32" cy="11" r="4.5"/><circle cx="57" cy="24" r="4"/></g>`)],
+ ['Раство\u00adритель','Брызните растворителем на масло',draw(`
+ <g stroke="#6b4a10">
+ <path fill="#f6c945" d="M27 30h18q9 6 9 15v11q0 4-4 4H26q-4 0-4-4V45q0-9 5-15Z"/>
+ <rect x="30" y="22" width="12" height="8" fill="#e7eef2"/>
+ <path fill="#d9503f" d="M21 11h22q7 0 7 6v5H30l-3-3h-6Z"/>
+ <path fill="#353f49" d="M29 22q-1 9-8 11l-3-4q6-2 6-7Z"/>
+ <rect x="27" y="39" width="22" height="15" rx="2" fill="#fff8e6"/>
+ <path fill="#3d9c9a" stroke="none" d="M38 41q7 8 0 11-7-3 0-11Z"/></g>
+ <g class="glint" fill="#bff0ff" stroke="#4fa9d2"><circle cx="12" cy="13" r="3"/><circle cx="7" cy="22" r="2.4"/><circle cx="14" cy="24" r="2"/></g>`)],
+ ['Мойка','Смойте грязь мойкой высокого давления',draw(`
+ <g stroke="#27434d">
+ <path fill="none" stroke-width="8" d="M51 35q12 9 4 25"/><path fill="none" stroke="#45bcae" stroke-width="3.5" d="M51 35q12 9 4 25"/>
+ <g class="handle"><path d="M32 26 15 42" stroke-width="8"/><path d="M32 26 15 42" stroke="#cfd9df" stroke-width="3.5"/></g>
+ <path fill="#f2c230" d="M31 16l23 6q7 3 5 11l-4 12-9-3 3-9-6-2-6 6-10-9Z"/>
+ <path fill="#353f49" d="M10 37l10 10-7 5-8-8Z"/></g>
+ <g class="glint" fill="none" stroke="#4fa9d2"><path d="M7 51 2 59M12 54l-1 8M4 48 0 51"/></g>`)]
 ]
+// Work gloves, worn in the garage.
+export const glove=draw(`
+ <g class="glove" stroke="#27434d" transform="rotate(-20 32 32)">
+ <path fill="#f2a22c" d="M22 53 9 37Q4 29 12 28L21 34V10a4.5 4.5 0 0 1 9 0v15-4a4.5 4.5 0 0 1 9 0v5-2a4.5 4.5 0 0 1 9 0v5-1a4 4 0 0 1 8 0v9q0 7-8 16Z"/>
+ <path fill="#4a5a66" d="M21 12a4.500 4.500 0 0 1 9 0v3h-9Zm9 11a4.500 4.500 0 0 1 9 0v3h-9Zm9 1a4.500 4.500 0 0 1 9 0v3h-9Zm9 4a4 4 0 0 1 8 0v3h-8Z"/>
+ <path fill="#4a5a66" d="M22 37q11-7 24-1 0 10-9 14H27Z"/>
+ <rect x="18" y="48" width="35" height="13" rx="3" fill="#353f49"/><path fill="none" stroke="#8fa1ac" d="M24 51v7m8-7v7m8-7v7m7-7v7"/></g>`)
+export const gloveGrip=draw(`
+ <g class="glove" stroke="#27434d">
+ <path fill="#f2a22c" d="M20 49C13 43 6 34 4 23Q2 15 8 14Q13 13 15 20Q18 30 25 31Q32 33 39 29Q45 24 47 15Q49 8 55 9Q61 11 60 19Q59 37 46 49Z"/>
+ <path fill="#4a5a66" d="M20 40q13 2 24-6-1 9-8 14H26Z"/>
+ <path fill="#f2a22c" d="M47 22q2-7 9-5 6 3 3 10-3 6-9 4M43 31q4-5 10-2 5 4 1 10-4 5-9 2"/>
+ <rect x="16" y="46" width="35" height="14" rx="3" fill="#353f49"/><path fill="none" stroke="#8fa1ac" d="M22 49v8m8-8v8m8-8v8m7-8v8"/></g>`)
 export const grip=draw(`
  <g stroke="#985132">
  <path fill="#ffc080" d="M20 49C13 43 6 34 4 23Q2 15 8 14Q13 13 15 20Q18 30 25 31Q32 33 39 29Q45 24 47 15Q49 8 55 9Q61 11 60 19Q59 37 46 49Z"/>

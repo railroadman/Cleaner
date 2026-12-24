@@ -4,8 +4,11 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {group,box,cyl,ball,add,paint,PI} from './models.js'
 import {createCottage} from './cottage.js'
+import {createGarageHouse} from './garageHouse.js'
 
 const PITCH=.5
+// The garage stands right of the house; a narrow screen brings it forward onto the front lawn.
+const BESIDE={x:7.5,z:-1,s:.95},FRONT={x:3.4,z:4.6,s:.62}
 let seed=7
 const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*seed/2147483647}
 const pick=list=>list[Math.floor(rand(0,list.length))]
@@ -30,7 +33,7 @@ const leafWind=windy(`float high=smoothstep(.8,3.,position.y);
       transformed.x+=high*gust*.09*sin(time*2.7+position.y*2.6+position.z*3.+at.x);
       transformed.y+=high*gust*.05*sin(time*3.4+position.x*3.5+at.z);`)
 // Static pieces become one mesh per finish, so a whole garden costs a few draw calls.
-function bake(root,finish=solid){
+export function bake(root,finish=solid){
   root.updateMatrixWorld(true)
   const inverse=root.matrixWorld.clone().invert(),plain=[],special=new Map(),keep=[]
   root.traverse(m=>{
@@ -260,7 +263,7 @@ function fence(p){
   for(const x of [.15,2.35]){box(p,'#a9714a',x,.45,7.6,.28,1.3,.28,.06);ball(p,'#ffd85c',x,1.2,7.6,.17)}
 }
 function greenery(p){
-  const clear=(x,z)=>Math.abs(x)<4.6&&Math.abs(z-.2)<4.4||z>7.2&&z<12.4||Math.hypot((x+8.6)/1.3,z-3.6)<2.1
+  const clear=(x,z)=>Math.abs(x)<4.6&&Math.abs(z-.2)<4.4||z>7.2&&z<12.4||[BESIDE,FRONT].some(g=>Math.abs(x-g.x)<2.6*g.s&&Math.abs(z-g.z)<2.9*g.s)||Math.hypot((x+8.6)/1.3,z-3.6)<2.1
   for(let i=0;i<900;i++){
     const x=rand(-22,22),z=rand(-10,19)
     if(clear(x,z))continue
@@ -302,9 +305,9 @@ function furnishings(p){
   box(p,'#e8564a',3.3,.9,8.1,.7,.42,.42,.14)
   box(p,'#ffd85c',3.68,1.05,8.1,.05,.4,.1)
   // A bench and apple crate under the trees.
-  box(p,'#b57747',7.4,.25,-3,2,.13,.6,.04)
-  box(p,'#b57747',7.4,.75,-3.3,2,.4,.1,.04)
-  for(const x of [6.6,8.2])box(p,'#6b4330',x,.02,-3,.14,.45,.5,.03)
+  box(p,'#b57747',10.6,.25,2.6,2,.13,.6,.04)
+  box(p,'#b57747',10.6,.75,2.3,2,.4,.1,.04)
+  for(const x of [9.8,11.4])box(p,'#6b4330',x,.02,2.6,.14,.45,.5,.03)
 }
 
 function butterfly(p,color){
@@ -392,10 +395,15 @@ export function createYard(canvas){
   house.rotation.y=-.67
   bake(house)
 
+  const garage=group(scene,0,0,0)
+  createGarageHouse(garage)
+  garage.rotation.y=-.4
+  bake(garage)
+
   const trees=[
-    oak(scene,-9.4,-3.2,1.2),oak(scene,10.4,-1.6,1.15,1),oak(scene,-13.8,.6,.9,4),oak(scene,12.6,4.6,.85,2),
+    oak(scene,-9.4,-3.2,1.2),oak(scene,12,-3.4,1.15,1),oak(scene,-13.8,.6,.9,4),oak(scene,12.6,4.6,.85,2),
     oak(scene,-5.4,-7.6,.95,2),oak(scene,6,-7.4,1,3),oak(scene,9.6,-6,.8,5),
-    oak(scene,-6.4,-2.6,.68,0,'#e8463c'),willow(scene,-12,3.6,1),birch(scene,9.8,.2,.85),birch(scene,10.7,-.6,.7)
+    oak(scene,-6.4,-2.6,.68,0,'#e8463c'),willow(scene,-12,3.6,1),birch(scene,10.8,.4,.85),birch(scene,11.7,-.4,.7)
   ]
   for(let x=-30;x<=30;x+=2.3){
     const near=Math.abs(x)<6
@@ -404,7 +412,7 @@ export function createYard(canvas){
   trees.push(fir(scene,-7.6,-5.6,1.15),fir(scene,8.6,-5.8,1.3),fir(scene,12.2,-7,1.1),fir(scene,-13,-5,1.2))
 
   const petals=Array.from({length:42},(_,i)=>{
-    const [x,z,color]=[[-5.4,-7,'#ffb6d0'],[6,-6.8,'#ffd23e'],[12,4.6,'#fbaecb'],[-12.8,.8,'#ee8a33'],[-9.4,-2.6,'#86c24a'],[10,-1,'#8cc565']][i%6]
+    const [x,z,color]=[[-5.4,-7,'#ffb6d0'],[6,-6.8,'#ffd23e'],[12,4.6,'#fbaecb'],[-12.8,.8,'#ee8a33'],[-9.4,-2.6,'#86c24a'],[11,-.2,'#8cc565']][i%6]
     const petal=add(scene,new T.Mesh(leaf,paint(color)))
     petal.scale.set(.13,.035,.09)
     return {petal,x,z,delay:rand(),drift:rand(3,7)}
@@ -453,7 +461,18 @@ export function createYard(canvas){
     // A gentle breeze runs even when system animations are off: the garden is meant to live.
     frame=requestAnimationFrame(loop)
   }
-  // Frames the house large and reports where it sits, so it can be clicked.
+  // Where a building sits on screen, in canvas pixels.
+  function onScreen(building,w,h){
+    // The first solid mesh is the walls and roof; see-through pieces are kept ahead of it.
+    const bounds=new T.Box3().setFromObject(building.children.find(m=>!m.material.transparent)),box=new T.Box2(),v=new T.Vector3()
+    for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+      v.set(x,y,z).project(camera)
+      box.expandByPoint(new T.Vector2((v.x+1)*w/2,(1-v.y)*h/2))
+    }
+    // The box corners overshoot a turned building a little.
+    return box.expandByVector(box.getSize(new T.Vector2()).multiplyScalar(-.08))
+  }
+  // Frames the house large and reports where both buildings sit, so they can be clicked.
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
@@ -467,16 +486,14 @@ export function createYard(canvas){
     Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    const wide=half*aspect,spot=wide<9?FRONT:BESIDE
+    // A nearly wide enough screen only draws the garage closer to the house; a stubby tall one, further back.
+    const bottom=(half-(lift+.2)*Math.cos(PITCH))/Math.sin(PITCH)
+    garage.position.set(Math.min(spot.x,wide-2.6),.2*(spot.s-1),Math.min(spot.z,bottom-1.7))
+    garage.scale.setScalar(spot.s)
     renderer.shadowMap.needsUpdate=true
     render(performance.now()/1000)
-    const bounds=new T.Box3().setFromObject(house.children[0]),box=new T.Box2(),v=new T.Vector3()
-    for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
-      v.set(x,y,z).project(camera)
-      box.expandByPoint(new T.Vector2((v.x+1)*w/2,(1-v.y)*h/2))
-    }
-    // The box corners overshoot a turned house a little.
-    box.expandByVector(box.getSize(new T.Vector2()).multiplyScalar(-.08))
-    return box
+    return {house:onScreen(house,w,h),garage:onScreen(garage,w,h)}
   }
   return {start,stop,resize}
 }

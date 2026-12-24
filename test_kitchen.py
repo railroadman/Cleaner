@@ -13,7 +13,7 @@ def project(x,y,z):
 categories=[
     (5,.19,(-2.646,3.799,-3.317)),(6,.07,(-3.876,1.908,1.4305)),
     (6,.095,(-3.573,.781,-.434)),(6,.06,(-.565,1.17,-2.341)),
-    (3,.06,(-5.046,2.904,3.34)),(3,.21,(1.624,2.72,-3.317)),(3,.21,(4.02,2.04,-2.749)),
+    (3,.06,(-5.046,2.904,3.34)),(3,.21,(1.624,2.72,-3.317)),(24,.19,(4.02,2.04,-2.749)),
     (4,.23,(-.511,2.72,-3.317)),(6,.19,(-3.847,2.037,3.254)),
     (6,.18,(-3.847,2.037,-2.303)),(7,.094,(1.682,.792,-2.763)),
     (5,.21,(1.624,3.799,-3.317)),
@@ -29,7 +29,7 @@ def play(page):
     page.click('#house')
     page.click('#kitchen')
     rows=state(page)['items']
-    assert len(rows)==64 and len(state(page)['tasks'])==11
+    assert len(rows)==85 and len(state(page)['tasks'])==12
     assert page.locator('.tool:visible').count()==4
     page.keyboard.press('5')
     assert page.locator('.tool').first.get_attribute('aria-pressed')=='true'
@@ -44,7 +44,7 @@ def play(page):
     assert sum(r[5]=='table' for r in rows)>=12
     poses={r[6] for r in rows if r[5]=='floor'}
     assert 4 in poses and poses.intersection({1,2,3})
-    assert len(categories)==13 and sum(r[0] for r in categories)==64
+    assert len(categories)==13 and sum(r[0] for r in categories)==85
     page.locator('#daylight button').last.click()
     page.click('#findItem')
     assert state(page)['timer']['searches']==1 and state(page)['timer']['ms']>=30000
@@ -120,7 +120,7 @@ def play(page):
             assert state(page)['items'][17:23]==[5]*6
             toggle(closed_handle)
             assert state(page)['furniture']['drawer']
-        if i==32:
+        if i==53:
             saved=state(page)
             page.reload()
             page.click('#house')
@@ -130,18 +130,32 @@ def play(page):
             assert state(page)['timer']['mistakes']==3
     assert state(page)['timer']['mistakes']==3
     assert page.is_visible('#timer.done') and 'Осталась уборка' in page.inner_text('#findItem')
-    assert page.evaluate("!!localStorage.getItem('cleaner.best.kitchen.64')")
+    assert page.evaluate("!!localStorage.getItem('cleaner.best.kitchen.85')")
     assert not page.evaluate("localStorage.getItem('cleaner.best.64')")
-    print('All 64 kitchen items and 13 destinations passed.')
+    print('All 85 kitchen items and 13 destinations passed.')
     for tool,points in [
         (1,[(-2.4,0,-1.59),(2.29,0,-1.75),(4.55,0,-.05),(-2.19,0,3.39),(.55,0,3.3)]),
         (2,[(-5.07,3.549,.887),(-5.07,2.511,-.745),(.383,1.468,-3.267)]),
         (3,[(-1.25,.066,.54),(.04,.066,.06),(-1.9,.066,.7)])]:
         page.locator('.tool').nth(tool).click()
-        for point in points:
+        # A floor stain gives way only after three passes.
+        for point in points*(3 if tool==1 else 1):
             mouse.click(*project(*point))
             page.wait_for_selector(f'.action-effect .tool-{tool}',timeout=2500)
             page.wait_for_selector('.action-effect',state='detached',timeout=3500)
+    # The rest of the floor is mopped by hand, row after row.
+    page.locator('.tool').nth(1).click()
+    assert page.inner_text('#percent')!='100%'
+    mouse.move(*project(-2,0,3))
+    mouse.down()
+    for row in range(14):
+        z=-2.5+row*.5
+        for step in range(36):
+            x=-3.6+(step if row%2==0 else 35-step)*.25
+            mouse.move(*project(x,0,z))
+            page.wait_for_timeout(40)
+        if page.locator('dialog[open]').count():break
+    mouse.up()
     page.wait_for_selector('dialog[open]',timeout=3500)
     assert page.inner_text('#percent')=='100%'
     assert '+00:51' in page.inner_text('dialog')
@@ -165,6 +179,7 @@ def legacy(page):
     page.click('#kitchen')
     data=state(page)
     data.update(version=6,items=[None]*65,found=62)
+    data['tasks']=data['tasks'][:11]
     # Finished categories, retired products and an active search in an older kitchen.
     for i in (0,5,26,47,48,52,57,61):
         data['items'][i]=1
@@ -178,12 +193,14 @@ def legacy(page):
         page.click('#kitchen')
         return state(page)
     saved=load()
-    assert saved['version']==7 and saved['found']==61 and saved['tasks'][2]
+    assert saved['version']==7 and saved['found']==82 and saved['tasks'][2]
     assert saved['timer']['searches']==1 and saved['timer']['ms']>=36000
-    assert [i for i,v in enumerate(saved['items']) if isinstance(v,int)]==[0,5,26,47,55,60]
+    assert [i for i,v in enumerate(saved['items']) if isinstance(v,int)]==[0,5,26,68,76,81]
     data['items']=[1]*65
     data['timer']['phase']='done'
-    assert all(isinstance(v,int) for v in load()['items'])
+    items=load()['items']
+    # The foods added since then start out loose.
+    assert [i for i,v in enumerate(items) if not isinstance(v,int)]==list(range(32,53))
     print('Partial and completed kitchen saves upgraded.')
 
 def touch(page):

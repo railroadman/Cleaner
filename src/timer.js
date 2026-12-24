@@ -36,7 +36,7 @@ export function suspendTimer(){
 }
 export function setupTimer(saved,partial,save,signal,room){
   active=true
-  recordKey={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.64',bath:'cleaner.best.bath.70'}[room]
+  recordKey={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.85',bath:'cleaner.best.bath.70',garage:'cleaner.best.garage.120',outside:'cleaner.best.outside.46'}[room]
   limitKey=room==='living'?'cleaner.limit':'cleaner.limit.'+room
   searches=0;mistakes=0;phase='ready';startedAt=null;accumulated=0;best=0;record=false
   limit.value='0'
@@ -119,6 +119,7 @@ export function timerSummary(){
   const notes=[]
   if(goal)notes.push(accumulated<=goal?'В срок':'Время вышло')
   if(fees())notes.push('Штраф +'+format(fees()))
+  if(mistakes)notes.push('Ошибок '+mistakes)
   if(record)notes.push('Новый рекорд!')
   else if(best)notes.push('Рекорд '+format(best))
   return {time:format(accumulated),note:notes.join(' · ')}

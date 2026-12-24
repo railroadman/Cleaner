@@ -1,7 +1,10 @@
 import * as T from 'three'
 import {layout,floorSpots,crumbs} from './layout.js'
-import {buildKitchen} from './kitchen.js'
+import {buildKitchen,floorGrime} from './kitchen.js'
+import {wood as grain,plaster,painted,linen} from './real.js'
 import {buildBathroom} from './bathroom.js'
+import {buildGarage,dirtLooks} from './garage.js'
+import {buildOutside} from './outside.js'
 import {scene as world,group,box,cyl,ball,ring,texture,plane,shadow,label,model,types,itemNames,cream,honey,PI,add} from './models.js'
 
 export let items,slots,jobs,props,doors,plants,lighting
@@ -11,18 +14,54 @@ const wood='#b57647', oak='#f3bd7d', trim='#fff1cd', green='#338759'
 const rear=-4.4, left=-5.3
 let seed=125
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-function building(kind){
+// `size` is half the floor of the place.
+function building(kind,{x:X,z:Z}){
+  const rear=-Z, left=-X, garage=kind==='garage', outside=kind==='outside'
   const underlay=texture(768,640,c=>{
     c.filter='blur(24px)'
     c.fillStyle='#76390f59';c.fillRect(76,69,616,506)
     c.filter='blur(8px)'
     c.fillStyle='#60300f40';c.fillRect(84,69,600,502)
   })
-  plane(scene,underlay,0,-.595,.084,13.814,11.73).rotation.x=-PI/2
-  box(scene,kind==='bath'?'#f4dfdc':'#a35e3b',0,-.30,0,10.99,.51,9.19,.14)
-  box(scene,kind==='bath'?'#fbeeee':oak,0,-.15,0,11.02,.18,9.22,.085)
-  box(scene,kind==='bath'?'#e9d3da':'#b57747',0,-.067,0,10.7,.075,8.86,.03)
-  if(kind!=='living'){
+  plane(scene,underlay,0,-.595,.084,2*X+3.214,2*Z+2.93).rotation.x=-PI/2
+  box(scene,outside?'#7d5f43':garage?'#8f8b81':kind==='bath'?'#f4dfdc':'#a35e3b',0,-.30,0,2*X+.39,.51,2*Z+.39,.14)
+  box(scene,outside?'#6b8f45':garage?'#c9c6bd':kind==='bath'?'#fbeeee':oak,0,-.15,0,2*X+.42,.18,2*Z+.42,.085)
+  box(scene,outside?'#78a84c':garage?'#a9a69d':kind==='bath'?'#e9d3da':'#b57747',0,-.067,0,2*X+.1,.075,2*Z+.06,.03)
+  if(outside){
+    // A lawn with darker tufts and worn patches.
+    const lawn=texture(1400,1000,c=>{
+      c.fillStyle='#8fbf55';c.fillRect(0,0,1400,1000)
+      for(let i=0;i<14000;i++){
+        c.fillStyle=['#6f9f3c66','#a9d36a66','#5c8a3455','#c9b96a33'][i%4]
+        c.fillRect(rand()*1400,rand()*1000,2+rand()*3,5+rand()*8)
+      }
+    })
+    box(scene,new T.MeshStandardMaterial({map:lawn}),0,-.031,0,2*X,.062,2*Z)
+  }else if(garage){
+    // Light concrete with fine specks and expansion joints.
+    const concrete=texture(1400,1000,c=>{
+      c.fillStyle='#cfccc4';c.fillRect(0,0,1400,1000)
+      for(let i=0;i<9000;i++){
+        c.fillStyle=['#ffffff55','#7d786f40','#a39e9355'][i%3]
+        c.fillRect(rand()*1400,rand()*1000,2+rand()*3,2+rand()*3)
+      }
+      c.fillStyle='#8f8b8166'
+      for(const x of [466,933])c.fillRect(x,0,5,1000)
+      c.fillRect(0,500,1400,5)
+    })
+    box(scene,new T.MeshStandardMaterial({map:concrete}),0,-.031,0,2*X,.062,2*Z)
+  }else if(kind==='kitchen'){
+    // Oak boards of uneven length.
+    const boards=['#a97a4f','#9c6d45','#b18458','#946540','#a57449'].map(color=>grain(color,'#3b2314',.42))
+    for(let i=0;i<22;i++){
+      let a=-X,n=i
+      while(a<X-.001){
+        const b=Math.min(X,a+(a===-X?.9+(i*7%5)*.5:2.9))
+        box(scene,boards[n++*3%5],(a+b)/2,-.044,-Z+2*Z/22*(i+.5),b-a-.012,.088,2*Z/22-.012,.006).castShadow=false
+        a=b
+      }
+    }
+  }else if(kind!=='living'){
     const bath=kind==='bath'
     const tile=texture(1200,1000,c=>{
       c.fillStyle=bath?'#eee9fb':'#f3e7cf';c.fillRect(0,0,1200,1000)
@@ -31,7 +70,7 @@ function building(kind){
         c.beginPath();c.roundRect(i*100+1,j*100+1,98,98,5);c.fill()
       }
     })
-    box(scene,new T.MeshStandardMaterial({map:tile}),0,-.031,0,10.6,.062,8.8)
+    box(scene,new T.MeshStandardMaterial({map:tile}),0,-.031,0,2*X,.062,2*Z)
   }else{
   const plank=texture(512,96,(c,w,h)=>{
     c.fillStyle='white';c.fillRect(0,0,w,h)
@@ -52,87 +91,107 @@ function building(kind){
     }
   }
   }
-  for(const [x,z,w,angle] of [[0,rear,10.97,0],[left,0,9.17,PI/2]]){
+  // Around the house there are no walls: the cottage itself stands on the lawn.
+  if(!outside)for(const [x,z,w,angle] of [[0,rear,2*X+.37,0],[left,0,2*Z+.37,PI/2]]){
     const wall=group(scene,x,0,z)
     wall.rotation.y=angle
-    box(wall,{kitchen:'#ffd29a',bath:'#f7dcda',living:'#92cfc9'}[kind],0,2.345,-.135,w,4.77,.27,.045)
-    const bathed=kind==='bath'
-    box(wall,bathed?'#b9b1e6':'#609c98',0,.66,.01,w,1.35,.07)
-    for(let i=.11;i<w;i+=.40)box(wall,bathed?'#d3ccf4':'#83b6aa',i-w/2,.68,.06,.035,1.305,.039,.01)
-    box(wall,trim,0,1.38,.055,w,.113,.15,.026)
-    box(wall,trim,0,.102,.065,w,.20,.16,.03)
-    box(wall,bathed?'#fdf3f2':'#f7d69f',0,4.745,-.127,w+.055,.132,.36,.048)
-    box(wall,bathed?'#fdf3f2':'#f7d69f',(w/2-.055)*(angle?-1:1),2.347,-.117,.174,4.752,.35,.041)
+    box(wall,{kitchen:kind==='kitchen'&&plaster('#dfd5c2'),bath:'#f7dcda',living:'#92cfc9',garage:'#efe3cb'}[kind],0,2.345,-.135,w,4.77,.27,.045)
+    const bathed=kind==='bath',cook=kind==='kitchen',crown=bathed?'#fdf3f2':garage?'#fff1cd':cook?grain('#7a5033'):'#f7d69f'
+    const panel=cook&&painted('#56685a')
+    box(wall,cook?panel:bathed?'#b9b1e6':garage?'#8c9567':'#609c98',0,.66,.01,w,1.35,.07)
+    for(let i=.11;i<w;i+=.40)box(wall,cook?panel:bathed?'#d3ccf4':garage?'#9aa374':'#83b6aa',i-w/2,.68,.06,.035,1.305,.039,.01)
+    box(wall,cook?crown:trim,0,1.38,.055,w,.113,.15,.026)
+    box(wall,cook?crown:trim,0,.102,.065,w,.20,.16,.03)
+    box(wall,crown,0,4.745,-.127,w+.055,.132,.36,.048)
+    box(wall,crown,(w/2-.055)*(angle?-1:1),2.347,-.117,.174,4.752,.35,.041)
   }
-  box(scene,trim,left,2.37,rear,.18,4.76,.18,.04)
+  if(!outside)box(scene,trim,left,2.37,rear,.18,4.76,.18,.04)
 }
 
-function landscape(p,x,y,z,w,h,window=false){
-  const map=texture(768,512,(c,W,H)=>{
+// The same garden out of focus by day and by night.
+function garden(night){
+  return texture(768,512,(c,W,H)=>{
+    let n=41
+    const r=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
     const g=c.createLinearGradient(0,0,0,H)
-    g.addColorStop(0,window?'#78ccf6':'#ffac84');g.addColorStop(1,'#fff7cd')
+    g.addColorStop(0,night?'#111a3a':'#a9c8de');g.addColorStop(.62,night?'#47507e':'#eef0e2');g.addColorStop(1,night?'#18231d':'#9aa66f')
+    c.fillStyle=g;c.fillRect(0,0,W,H)
+    // Sun or moon in one place.
+    c.shadowColor=night?'#dfe6ff':'#fff2b8';c.shadowBlur=45
+    c.fillStyle=night?'#f2f3ff':'#fff6cf'
+    c.beginPath();c.arc(560,112,36,0,PI*2);c.fill()
+    c.shadowBlur=0
+    for(let i=0;i<60;i++){
+      const x=r()*W,y=r()*H*.5,size=1+r()*1.8
+      if(night){c.fillStyle='#fff6d8';c.beginPath();c.arc(x,y,size,0,PI*2);c.fill()}
+    }
+    c.filter='blur(7px)'
+    for(let i=0;i<520;i++){
+      const x=r()*W,y=H*.5+r()*r()*H*.5+Math.sin(x/90)*44-r()*60
+      c.fillStyle=(night?['#152920','#1d3427','#27412e','#10201a','#334a32']:['#4f6b3a','#6d8748','#879c55','#3d5533','#a5b56a'])[i%5]
+      c.beginPath();c.arc(x,y,9+r()*24,0,PI*2);c.fill()
+    }
+    for(let i=0;i<60;i++){
+      c.fillStyle=(night?['#8d97bd','#6f516a','#8d7d56']:['#f4ead0','#d98f7c','#e8c25e'])[i%3]
+      c.beginPath();c.arc(r()*W,H*.78+r()*H*.2,3+r()*5,0,PI*2);c.fill()
+    }
+  })
+}
+// Hills and firs. `window` picks the clear daytime colours; `night` keeps the shapes and darkens them.
+function hills(window,night){
+  return texture(768,512,(c,W,H)=>{
+    const g=c.createLinearGradient(0,0,0,H)
+    g.addColorStop(0,night?'#23316b':window?'#78ccf6':'#ffac84');g.addColorStop(1,night?'#8a68a8':'#fff7cd')
     c.fillStyle=g;c.fillRect(0,0,W,H)
     function oval(x,y,w,h,bg){
       c.fillStyle=bg;c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);c.fill()
     }
-    oval(535,155,82,82,'#fff4b5')
+    if(night)for(let i=0;i<45;i++)oval((i*197)%W,(i*i*23)%249,i%4?1.7:3,i%4?1.7:3,'#fff4c6')
+    oval(535,155,82,82,night?'#f4f2ff':'#fff4b5')
     for(let i of [135,350,710]){
-      const y=i===350?90:196
-      oval(i,y,79,24,'#fffdf2');oval(i-7,y-18,38,32,'#fffdf2')
+      const y=i===350?90:196,cloud=night?'#5d5f96':'#fffdf2'
+      oval(i,y,79,24,cloud);oval(i-7,y-18,38,32,cloud)
     }
-    oval(560,549,384,262,window?'#8ace8d':'#4ca8a1')
-    oval(80,553,450,213,window?'#5eba8b':'#22767b')
+    oval(560,549,384,262,night?'#33586a':window?'#8ace8d':'#4ca8a1')
+    oval(80,553,450,213,night?'#2a4a5e':window?'#5eba8b':'#22767b')
     for(let i=0;i<7;i++){
       const a=i*144-55
-      c.fillStyle=window?'#419e72':'#205961'
+      c.fillStyle=night?'#1e3550':window?'#419e72':'#205961'
       c.beginPath();c.moveTo(a,512);c.lineTo(a+70,270+i%3*52);c.lineTo(a+145,512);c.fill()
     }
   })
-  box(p,window?cream:wood,x,y,z,w+.18,h+.18,.1,.038)
-  box(p,trim,x,y,z+.045,w+.085,h+.085,.032,.012)
-  plane(p,map,x,y,z+.069,w,h)
+}
+function landscape(p,x,y,z,w,h,window=false,soft=false){
+  const view=night=>soft?garden(night):hills(window,night)
+  const frame=soft?grain('#8a5a36'):window?cream:wood
+  box(p,frame,x,y,z,w+.18,h+.18,.1,.038)
+  box(p,soft?frame:trim,x,y,z+.045,w+.085,h+.085,.032,.012)
+  plane(p,view(false),x,y,z+.069,w,h)
   if(window){
-    const evening=texture(768,512,(c,W,H)=>{
-      const g=c.createLinearGradient(0,0,0,H)
-      for(const [n,color] of [[0,'#23316b'],[.39,'#78569e'],[.78,'#ff9966'],[1,'#ffce82']])g.addColorStop(n,color)
-      c.fillStyle=g;c.fillRect(0,0,W,H)
-      c.fillStyle='#fff4c6'
-      for(let i=0;i<45;i++){
-        const r=i%4===0?3:1.7
-        c.beginPath();c.arc((i*197)%W,(i*i*23)%249,r,0,PI*2);c.fill()
-      }
-      c.shadowColor='#ffe8aa';c.shadowBlur=30
-      c.beginPath();c.arc(534,145,58,0,2*PI);c.fill();c.shadowBlur=0
-      c.fillStyle='#625487';c.beginPath();c.ellipse(170,551,497,245,0,0,PI*2);c.fill()
-      for(let i=0;i<11;i++){
-        const x=80*i-57
-        c.fillStyle=i%2?'#274560':'#353865'
-        c.beginPath();c.moveTo(x,H);c.lineTo(x+60,269+(i*37)%112);c.lineTo(x+116,H);c.fill()
-      }
-    })
-    lighting.sky=plane(p,evening,x,y,z+.07,w,h)
+    lighting.sky=plane(p,view(true),x,y,z+.07,w,h)
     lighting.sky.renderOrder=1
     lighting.sky.material.opacity=0
   }
 }
 function decorate(kind){
   if(kind==='bath')return
-  const p=windowWall
-  landscape(p,0,3.02,.106,4.05,2.18,true)
-  for(const x of [-1.98,0,1.98])box(p,cream,x,3.02,.202,.082,2.24,.098,.018)
-  box(p,cream,0,3.02,.2,4.03,.072,.104,.015)
-  box(p,trim,0,1.88,.234,4.48,.13,.44,.035)
-  cyl(p,wood,0,4.29,.27,.044,5.08).rotation.z=PI/2
+  const p=windowWall,cook=kind==='kitchen'
+  const joinery=cook?grain('#8a5a36'):cream,sill=cook?joinery:trim,brass=cook?grain('#5d3b25'):honey
+  landscape(p,0,3.02,.106,4.05,2.18,true,cook)
+  for(const x of [-1.98,0,1.98])box(p,joinery,x,3.02,.202,.082,2.24,.098,.018)
+  box(p,joinery,0,3.02,.2,4.03,.072,.104,.015)
+  box(p,sill,0,1.88,cook?.11:.234,4.48,.13,cook?.2:.44,.035)
+  cyl(p,cook?brass:wood,0,4.29,.27,.044,5.08).rotation.z=PI/2
   for(let s of [-1,1]){
-    ball(p,honey,2.55*s,4.29,.27,.091)
+    ball(p,brass,2.55*s,4.29,.27,.091)
     for(let i=0;i<5;i++){
       const x=s*(1.69+i*.154)
-      const curtain={kitchen:['#ff8261','#dc5545'],living:['#ffc75f','#f6ab42']}[kind][i%2]
+      const curtain=cook?linen(['#d8ccb2','#c9bc9f'][i%2]):['#ffc75f','#f6ab42'][i%2]
       cyl(p,curtain,x,3.39,.304,.156,1.71,.084).rotation.z=s*.089
       cyl(p,curtain,x+.022*s,2.18,.308,.088,.781,.151).rotation.z=-s*.15
-      ring(p,honey,x-.077*s,4.281,.274,.072,.022).rotation.y=PI/2
+      ring(p,brass,x-.077*s,4.281,.274,.072,.022).rotation.y=PI/2
     }
-    box(p,'#da6f42',2.08*s,2.556,.368,.84,.115,.167,.05)
+    box(p,cook?linen('#9d5a42'):'#da6f42',2.08*s,2.556,.368,.84,.115,.167,.05)
   }
   if(kind!=='living')return
   hook(scene,'picture',.18,3.88,rear+.089,1.98,1.242)
@@ -356,8 +415,10 @@ function scatter(){
     items.push({p,visual,blob,key,dest,i,title,origin:p.position.clone(),angle,r,height,place,scale})
   }
 }
-function stain(tool,p,x,y,z,size,wall=false){
+// `steps` are the tools of a job that takes several; `look` names a drawing of its own.
+function stain(tool,p,x,y,z,size,wall=false,{name,steps,look,group:task,tall}={}){
   const map=texture(256,256,c=>{
+    if(look)return dirtLooks[look](c,rand)
     for(let i=0;i<24;i++){
       const a=rand()*PI*2,r=rand()*101,big=tool!==3&&i<7
       c.fillStyle=tool===3?(i%2?'#ffcd68':'#9c4a29'):wall?'#80533454':'#86452470'
@@ -368,7 +429,8 @@ function stain(tool,p,x,y,z,size,wall=false){
   const mesh=plane(p,map,x,y,z,size,size)
   if(!wall)mesh.rotation.x=-PI/2
   mesh.renderOrder=2
-  jobs.push({p:mesh,tool,name:tool===3?'Крошки на ковре':wall?'Стекло':tool===1?'Пятно на полу':'Стол',size})
+  if(tall)mesh.scale.y=tall
+  jobs.push({p:mesh,tool,name:name||(tool===3?'Крошки на ковре':wall?'Стекло':tool===1?'Пятно на полу':'Стол'),size,tall,look,group:task,...(steps&&{steps,step:0})})
 }
 export function createRoom(kind){
   if(rooms.has(kind)){
@@ -381,12 +443,18 @@ export function createRoom(kind){
   items=[];slots=[];jobs=[];props=[];doors=[];plants=[];lighting={}
   windowWall=group(scene,left,0,.05)
   windowWall.rotation.y=PI/2
-  building(kind);decorate(kind)
-  if(kind==='bath'){
+  building(kind,kind==='garage'||kind==='outside'?{x:7,z:5}:{x:5.3,z:4.4})
+  if(kind!=='garage'&&kind!=='outside')decorate(kind)
+  if(kind==='outside'){
+    buildOutside({scene,items,slots,jobs,props,doors,plants,lighting,zone,stain})
+  }else if(kind==='garage'){
+    buildGarage({scene,items,slots,jobs,props,doors,lighting,zone,stain,landscape})
+  }else if(kind==='bath'){
     buildBathroom({scene,items,slots,props,doors,lighting,zone,stain})
   }else if(kind==='kitchen'){
     buildKitchen({scene,items,slots,props,doors,lighting,zone,stain})
     for(let [x,y] of [[-.837,3.549],[.795,2.511]])stain(2,windowWall,x,y,.23,.947,true)
+    jobs.push(floorGrime(scene))
   }else{
     couch();carpet();furniture()
     zone(scene,'desk',-1.411,.856,.344,1.484,.36,2.35)

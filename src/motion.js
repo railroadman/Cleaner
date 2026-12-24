@@ -18,6 +18,8 @@ export function tween(key,ms,step,finish){
   frame(start)
 }
 
+// The hand on the pointer; the garage swaps in work gloves.
+export const hands={open:tools[0][2],closed:grip}
 const cursor=document.querySelector('#cursor')
 let last=null,working=false
 export const toolBusy=()=>working
@@ -31,7 +33,7 @@ function syncCursor(){
 const transform=(x,y,a=0,s=1)=>'translate('+x+'px,'+y+'px) rotate('+a+'deg) scale('+s+')'
 export function pointerTool(tool,held=false){
   cursor.className='implement tool-'+tool+(held?' held':'')
-  cursor.innerHTML=held?grip:tools[tool][2]
+  cursor.innerHTML=held?hands.closed:tool?tools[tool][2]:hands.open
   if(held)cursor.firstElementChild.animate([
     {transform:'translate(-8px,-10px) scale(1.15)'},
     {transform:'translate(1px,3px) scale(.86)'},
@@ -89,6 +91,35 @@ function pour(root,unit){
   }
 }
 
+// Solvent mist or a water jet, from the nozzle at (x,y) onto the dirt.
+function spray(root,unit,kind,count,x,y,spread,size){
+  for(let i=0;i<count;i++){
+    const a=i*2.4,dx=Math.cos(a)*unit*spread,dy=Math.sin(a)*unit*spread*.5
+    particle(root,kind,[
+      {opacity:0,transform:transform(x*unit,y*unit,35,.4)},
+      {opacity:1,transform:transform(dx*.5,dy*.5,35),offset:.55},
+      {opacity:0,transform:transform(dx*1.5,dy*1.5-unit*.08,35,1.3)}
+    ],i*18,300,unit*size*(1+i%3*.35))
+  }
+}
+
+// A few bubbles or drops where the car is being rubbed.
+export function splash(tool,x,y){
+  const root=document.createElement('div')
+  root.className='action-effect'
+  root.style.left=x+'px';root.style.top=y+'px'
+  document.querySelector('#burst').append(root)
+  for(let i=0;i<3;i++){
+    const a=Math.random()*Math.PI*2,r=14+Math.random()*16,dx=Math.cos(a)*r,dy=Math.sin(a)*r*.6
+    particle(root,tool===8?'drop':'foam',[
+      {opacity:0,transform:transform(dx*.3,dy*.3,0,.4)},
+      {opacity:.95,transform:transform(dx,dy),offset:.5},
+      {opacity:0,transform:transform(dx*1.4,dy*1.4+(tool===8?14:-12))}
+    ],i*40,380,6+Math.random()*7)
+  }
+  setTimeout(()=>root.remove(),520)
+}
+
 // Pivots coincide with the mop head, cloth edge, vacuum inlet and watering spout.
 export function useTool(tool,at,duration,step,finish){
   const root=document.createElement('div')
@@ -104,7 +135,9 @@ export function useTool(tool,at,duration,step,finish){
   working=true
   syncCursor()
   if(tool===4)pour(root,unit)
-  else if(tool===3)suction(root,unit)
+  else if(tool===3||tool===5)suction(root,unit)
+  else if(tool===7)spray(root,unit,'mist',30,.3,-.24,.2,.07)
+  else if(tool===8)spray(root,unit,'drop',44,.16,-.25,.24,.045)
   else foam(root,unit)
   tween(root,duration,t=>{
     step(t)
@@ -116,6 +149,13 @@ export function useTool(tool,at,duration,step,finish){
     if(tool===1){x=.29*sweep;y=-.085*sweep;angle=-sweep*3}
     if(tool===2){x=.24*sweep;y=.15*Math.sin(6*Math.PI*t);angle=20*sweep}
     if(tool===3){x=.127*sweep;y=.075*sweep;angle=9*sweep}
+    if(tool===5){x=.16*sweep;y=.08*sweep;angle=8*sweep}
+    if(tool===6){
+      const turn=Math.PI*6*t
+      x=.17*Math.cos(turn)*arc;y=.12*Math.sin(turn)*arc;angle=8*sweep
+    }
+    if(tool===7){x=.1*sweep;y=.03*sweep;angle=6*Math.sin(Math.PI*10*t)*arc}
+    if(tool===8){x=.26*sweep;y=.05*sweep;angle=-9*sweep}
     if(tool===4){
       const tilt=Math.min(1,t*5,(1-t)*5)
       angle=-50*tilt;y=-.52*tilt

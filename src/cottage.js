@@ -2,8 +2,8 @@
 import * as T from 'three'
 import {group,box,cyl,ball,paint,add,PI} from './models.js'
 
-const plaster='#e9dcc4',wood='#8a5a3a',darkWood='#6b4330'
-const stones=['#a8a29a','#8f8a84','#bbb4a8'],tiles=['#c8874a','#d69a55','#b9773f','#dfaa66']
+export const plaster='#e9dcc4',wood='#8a5a3a',darkWood='#6b4330'
+export const stones=['#a8a29a','#8f8a84','#bbb4a8'],tiles=['#c8874a','#d69a55','#b9773f','#dfaa66']
 const glass=new T.MeshStandardMaterial({color:'#ffd36b',emissive:'#ffa326',emissiveIntensity:.85,roughness:.4})
 const pick=(list,i)=>list[((i%list.length)+list.length)%list.length]
 
@@ -14,7 +14,7 @@ function gable(p,half,rise,y,z){
   m.castShadow=m.receiveShadow=true
 }
 // Ridge runs along local z; gables are the two ends.
-function roof(p,x,z,turn,half,eave,rise,length){
+export function roof(p,x,z,turn,half,eave,rise,length){
   const g=group(p,x,0,z)
   g.rotation.y=turn
   const angle=Math.atan2(rise,half),run=Math.hypot(half,rise),over=.38
@@ -45,7 +45,7 @@ function opening(p,x,y,z,turn){
   g.rotation.y=turn
   return g
 }
-function pane(p,x,y,z,turn,w,h){
+export function pane(p,x,y,z,turn,w,h){
   const g=opening(p,x,y,z,turn)
   arched(g,stones[0],0,.03,w+.3,h,.12)
   arched(g,darkWood,0,.06,w+.08,h,.12)
@@ -54,7 +54,7 @@ function pane(p,x,y,z,turn,w,h){
   box(g,darkWood,0,0,.15,w,.07,.05)
   box(g,wood,0,-h/2-.08,.16,w+.45,.16,.3,.04)
 }
-function door(p,x,z,turn){
+export function door(p,x,z,turn){
   const g=opening(p,x,1.35,z,turn)
   arched(g,stones[2],0,.04,1.24,1.5,.16)
   arched(g,wood,0,.09,.9,1.46,.14)
@@ -62,14 +62,14 @@ function door(p,x,z,turn){
   ball(g,'#f0c24b',.27,-.05,.19,.065)
   for(let i=0;i<3;i++)box(g,stones[i%2*2],0,-.82-i*.17,.28+i*.26,1.35+i*.18,.17,.34,.04)
 }
-function corner(p,x,z){
+export function corner(p,x,z){
   for(let i=0;i<7;i++){
     const long=i%2
     box(p,pick(stones,i),x,.55+i*.29,z,long?.52:.34,.26,long?.34:.52,.05)
   }
 }
 // A course of rough blocks along the foot of a wall.
-function footing(p,x,z,turn,length){
+export function footing(p,x,z,turn,length){
   const g=opening(p,x,0,z,turn)
   for(let r=0;r<2;r++){
     const count=Math.round(length/.55)+r,step=length/count
@@ -78,7 +78,7 @@ function footing(p,x,z,turn,length){
   }
   box(g,'#d8c3a0',0,.99,.04,length+.12,.14,.36,.03)
 }
-function bush(p,x,z,s=1){
+export function bush(p,x,z,s=1){
   const g=group(p,x,.25,z)
   g.scale.setScalar(s)
   const green=['#5f9a46','#76b257','#4f8740']

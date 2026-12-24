@@ -22,7 +22,7 @@ svg{width:24px;height:24px;pointer-events:none}
 #track{height:12px;border-radius:12px;background:#e8e6d9;flex:1;box-shadow:inset 0 2px 3px #44391812;overflow:hidden}
 #fill{background:linear-gradient(#66dab2,#32b895);height:100%;border-radius:inherit;transition:width .3s}
 #tasks{border-top:1px solid #eae5d8;margin-top:12px;padding-top:6px}
-#tasks button{width:100%;font-size:14px;padding:6px 0;gap:9px;justify-content:start}
+#tasks button{width:100%;font-size:14px;padding:6px 0;gap:9px;justify-content:start;overflow-wrap:anywhere}
 #tasks b{margin-left:auto;font-variant-numeric:tabular-nums}
 #tasks i{border:2px solid #d8d6c6;border-radius:50%;width:18px;height:18px}
 #tasks .done{color:var(--green)}
@@ -32,7 +32,7 @@ svg{width:24px;height:24px;pointer-events:none}
 #view{top:auto;bottom:28px;gap:2px;padding:4px;border-radius:30px}
 #view button{width:40px;height:40px;border-radius:50%}
 #tools{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:8px;border-radius:28px}
-.tool{position:relative;flex-direction:column;width:122px;height:110px;gap:1px;border:2px solid transparent;border-radius:20px;font-size:15px;font-weight:700}
+.tool{position:relative;flex-direction:column;overflow-wrap:anywhere;width:122px;height:110px;gap:1px;border:2px solid transparent;border-radius:20px;font-size:15px;font-weight:700}
 .tool svg{width:80px;height:80px;filter:drop-shadow(0 3px 0 #66503325);transition:transform .2s;overflow:visible}
 .tool[aria-pressed=true] svg{animation:choose .42s ease-out}
 @keyframes choose{0%{transform:scale(.87)}48%{transform:translateY(-6px) rotate(-10deg) scale(1.1)}76%{transform:rotate(6deg)}}
@@ -54,6 +54,11 @@ svg{width:24px;height:24px;pointer-events:none}
 .tool-2{--x:46%;--y:63%;--size:clamp(56px,5vw,78px)}
 .tool-3{--x:25%;--y:78%;--size:clamp(66px,6.2vw,96px)}
 .tool-4{--x:11%;--y:23%;--size:clamp(66px,6vw,92px)}
+.tool-5{--x:18%;--y:90%;--size:clamp(66px,6.2vw,96px)}
+.tool-6{--x:50%;--y:68%;--size:clamp(52px,4.6vw,72px)}
+.tool-7{--x:9%;--y:52%;--size:clamp(58px,5.2vw,82px)}
+.tool-8{--x:3%;--y:94%;--size:clamp(66px,6.2vw,96px)}
+.action-effect .mist{background:#d9f6ffd0;border:1px solid #8fcfe6;border-radius:50%}
 .action-effect,.action-effect b{position:absolute;pointer-events:none}
 .action-effect b{border-radius:100%;box-shadow:0 1px 3px #55352240}
 .action-effect .foam{background:#8ee8ff85;border:2px solid white}
@@ -122,7 +127,8 @@ body{height:100dvh;background-color:#f6edd9}
  #tools{bottom:8px}#float{bottom:120px;gap:4px}
  #view{bottom:168px}#view button:nth-child(3){margin:0}
  #marker{font-size:12px}
- .tool-0,.tool-0.held{--size:44px}.tool-1,.tool-3,.tool-4{--size:64px}.tool-2{--size:54px}
+ .tool-0,.tool-0.held{--size:44px}.tool-1,.tool-3,.tool-4,.tool-5,.tool-7,.tool-8{--size:64px}.tool-2,.tool-6{--size:54px}
+ #tools.six .tool{width:min(15.4vw,98px)}#tools.six .tool svg{width:min(13vw,65px);height:min(13vw,65px)}
  #choices{top:94px;left:10px}
  #choices button{padding:0 7px;min-width:48px;font-size:12px}
  #hint{width:max-content}
@@ -219,19 +225,19 @@ body.evening{background:radial-gradient(ellipse at 50% 45%,#645674,#393c60 57%,#
 #sign h1{display:inline-block;margin:0;padding:.15em .9em .25em;border-radius:30px;background:#fff4d6;border:3px solid #7a4a2e;color:#7a4a2e;font-size:clamp(12px,2.3vh,21px);font-weight:800}
 #yard{position:fixed;inset:0;width:100%;height:100%}
 #lobby section{pointer-events:none}
-#house,.roomCard{pointer-events:auto}
+#house,#garageSpot,.roomCard{pointer-events:auto}
 #stage{display:grid;grid-template-columns:1fr 2.2fr 1fr;align-items:start;gap:0 8px;margin-top:clamp(6px,3vh,34px)}
 #cards{display:contents}
-#house{position:fixed;border-radius:45% 45% 16px 16px}
-#house:focus-visible{box-shadow:0 0 0 5px #237b68}
+#house,#garageSpot{position:fixed;border-radius:45% 45% 16px 16px}
+#house:focus-visible,#garageSpot:focus-visible{box-shadow:0 0 0 5px #237b68}
 .roomCard canvas{display:block;width:100%;height:auto}
 #hush{position:fixed;z-index:3;right:12px;bottom:12px;width:46px;height:46px;border-radius:50%;background:#fff4d6;border:3px solid #7a4a2e}
 #hush svg{width:26px;height:26px}
 .roomCard{display:block;position:relative;min-width:0;visibility:hidden}
-#living{grid-area:1/1}#kitchen{grid-area:1/3}#bath{grid-area:2/1}
+#living{grid-area:1/1}#kitchen{grid-area:1/3}#bath{grid-area:2/1}#outside{grid-area:2/3}
 #stage{row-gap:clamp(34px,6vh,56px)}
 .roomCard{width:100%;max-width:34vh;justify-self:center}
-#bath:before,#bath:after{display:none}
+#bath:before,#bath:after,#outside:before,#outside:after{display:none}
 /* Trail of puffs from each cloud down to the house */
 .roomCard:before,.roomCard:after{content:'';position:absolute;border-radius:50%;background:#fff;top:100%}
 .roomCard:before{width:26px;height:26px;margin-top:8px}
@@ -239,20 +245,25 @@ body.evening{background:radial-gradient(ellipse at 50% 45%,#645674,#393c60 57%,#
 #living:before{right:16%}#living:after{right:5%}
 #kitchen:before{left:16%}#kitchen:after{left:5%}
 .bubble{display:block;position:relative;padding:12px;border-radius:64px;background:#fff;filter:drop-shadow(0 8px 6px #3a5a7a40);opacity:0;transform:translate(var(--from),90px) scale(.3);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s,filter .2s}
-#living,#bath{--from:45%}#kitchen{--from:-45%}
+#living,#bath{--from:45%}#kitchen{--from:-45%}#garage,#outside{--from:0%}
+/* The garage cloud floats over its own building; the script puts it there. */
+#garage{position:fixed;width:min(34vh,44vw)}
+#garage:before{left:55%}#garage:after{left:49%}
 /* Bumps that make the bubble a cloud */
 .bubble:before,.bubble:after{content:'';position:absolute;border-radius:50%;background:#fff}
 .bubble:before{width:46%;aspect-ratio:1.5;left:12%;top:-9%}
 .bubble:after{width:34%;aspect-ratio:1.3;right:13%;top:-6%}
 .bubble canvas{position:relative;z-index:1;border-radius:52px;background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#a9dccb 72%,#8cc7b4)}
+#outside canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#cfe6f5 72%,#a9cfe6)}
+#garage canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#dfe3bd 72%,#bcc593)}
 #bath canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#cbd6fb 72%,#aebcf0)}
-#kitchen canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#ffcf9f 72%,#f5b47d)}
+#kitchen canvas{background:radial-gradient(#ffffff80 2.5px,transparent 3px) 0 0/26px 26px,linear-gradient(#e3dac6 72%,#cbbd9f)}
 .roomCard footer{position:absolute;z-index:2;left:50%;bottom:2px;transform:translateX(-50%);display:flex;align-items:baseline;gap:.6em;white-space:nowrap;padding:.3em 1em .4em;border-radius:40px;background:#7a4a2e;color:#fff4d6;transition:transform .2s,background .2s}
 .roomCard strong{font-size:clamp(15px,3vh,27px);font-weight:850}
 .roomCard small{font-size:clamp(11px,1.8vh,15px);color:#f3d9a8}
 .roomCard:focus-visible .bubble{box-shadow:0 0 0 5px #237b68}
-.open .roomCard{visibility:visible}
-.open .bubble{opacity:1;transform:none;animation:bob 4s ease-in-out infinite}
+.open[data-open=house] .roomCard:not(#garage),.open[data-open=garage] #garage{visibility:visible}
+.open:where([data-open=house]) .roomCard:where(:not(#garage)) .bubble,.open:where([data-open=garage]) :where(#garage) .bubble{opacity:1;transform:none;animation:bob 4s ease-in-out infinite}
 .open #kitchen .bubble{animation-delay:-2s}
 @keyframes bob{50%{translate:0 -9px}}
 @media(hover:hover){
@@ -260,12 +271,22 @@ body.evening{background:radial-gradient(ellipse at 50% 45%,#645674,#393c60 57%,#
  .roomCard:hover .bubble{filter:drop-shadow(0 0 16px #ffd85c)}
  .roomCard:hover footer{transform:translateX(-50%) scale(1.09);background:#237b68}
 }
+/* On a wide screen the garage stands to the right, so the kitchen cloud sits above it, puffs toward the house. */
+@media(min-aspect-ratio:4/5){
+ #kitchen{position:fixed;top:14px;right:max(14px,calc(50vw - min(48vw,90vh)));width:min(34vh,26vw)}
+ #kitchen:before{left:-12px;top:64%}
+ #kitchen:after{left:-32px;top:82%}
+ /* The yard cloud waits under the house, clear of the garage. */
+ #outside{position:fixed;bottom:8px;left:50%;translate:-50% 0;width:min(34vh,26vw)}
+}
 @media(max-aspect-ratio:4/5){
  #sign img{height:clamp(90px,19vh,200px)}
  #stage{grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
  #living{grid-area:1/1}
  #kitchen{grid-area:1/2}
- #bath{position:fixed;left:0;right:0;bottom:16px;margin:auto;width:min(40vw,21vh)}
+ #bath,#outside{position:fixed;bottom:16px;width:min(40vw,21vh)}
+ #bath{left:2vw}
+ #outside{left:calc(4vw + min(40vw,21vh))}
  .roomCard{max-width:none}
  .roomCard footer{flex-direction:column;align-items:center;gap:0;line-height:1.2;bottom:-10px}
  .roomCard:before,.roomCard:after{display:none}
@@ -280,18 +301,18 @@ body.evening{background:radial-gradient(ellipse at 50% 45%,#645674,#393c60 57%,#
  .bubble canvas{border-radius:34px}
 }
 .loading #sign img{position:fixed;left:50%;top:46%;translate:-50% -50%;height:auto;width:min(86vw,84vh,760px)}
-@media(prefers-reduced-motion:reduce){.cloud,.open .bubble{animation:none}.bubble{transition:none}}
+@media(prefers-reduced-motion:reduce){.cloud,.open .roomCard .bubble{animation:none}.bubble{transition:none}}
 @media(max-width:375px){#actions{gap:3px}.round{width:32px;height:32px}}
 @media(max-width:335px){#actions{right:5px;gap:2px}.round{width:30px;height:30px}}
 #shelfName{position:fixed;z-index:6;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;padding:6px 14px;border-radius:999px;background:#fffdf8;color:#4a3b5c;font-weight:700;font-size:14px;box-shadow:0 4px 14px #3b2a4a33}
 #shelfName[hidden]{display:none}
 dialog.win[open]{position:fixed;left:50%;top:50%;translate:-50% -50%;margin:0;padding:0;border:0;width:clamp(290px,calc(min(100vw,160vh)*.205),92vw);max-width:none;max-height:none;aspect-ratio:976/935;overflow:visible;container-type:size;border-radius:0;box-shadow:none;background:url(data:image/webp;base64,<!--final-->) center/100% 100%;text-align:center;line-height:1.15;color:#1f4a17;font-family:Georgia,'Times New Roman',serif;animation:pop .6s cubic-bezier(.3,1.5,.5,1) both;filter:drop-shadow(0 8px 18px #3a2a1a66)}
-dialog.win::backdrop{background:none;backdrop-filter:none}
+dialog.win::backdrop{background:#1d2b2a40;backdrop-filter:blur(6px)}
 dialog.win>h2{position:absolute;left:0;right:0;top:27.5%;font-size:11cqw;font-weight:700}
 dialog.win>div{position:static}
 .score{position:absolute;top:62%;width:38%;margin:0;transform:translateX(-50%);font-weight:700}
 .score b{display:block;font-size:10.5cqw;font-variant-numeric:tabular-nums}
-.score small{display:block;white-space:nowrap;letter-spacing:-.02em;font:600 2.7cqw 'Segoe UI',Arial,sans-serif;color:#8a4b1c}
+.score small{display:block;letter-spacing:-.02em;font:600 2.7cqw 'Segoe UI',Arial,sans-serif;color:#8a4b1c}
 dialog.win>footer{position:absolute;left:9%;right:9%;top:81%;height:15%;margin:0;gap:3cqw;align-items:center}
 dialog.win>footer button{height:80%;padding:0 1cqw;border-radius:8cqw;white-space:nowrap;font:700 4cqw Georgia,'Times New Roman',serif;background:#22501c;color:#fdf1d8;box-shadow:0 1cqw 0 #12330f}
 dialog.win>footer #cancel{flex:.6;background:#fdf1d8;color:#22501c;border:.5cqw solid #22501c}
@@ -307,7 +328,7 @@ dialog.win>i{position:absolute;top:-30%;width:2cqw;height:3cqw;border-radius:2px
 <section>
 <div id="loader" role="status"><i></i>Загрузка…</div>
 <div id="sign"><img src="data:image/webp;base64,<!--logo-->" alt="Room to Breathe"><h1>Где уберёмся?</h1></div>
-<div id="stage"><button id="house" aria-expanded="false" aria-label="Выбрать комнату"></button>
+<div id="stage"><button id="house" aria-expanded="false" aria-label="Выбрать комнату"></button><button id="garageSpot" aria-expanded="false" aria-label="Гараж"></button>
 <div id="cards"><button class="roomCard" id="living"><span class="bubble">
   <canvas width="740" height="564" aria-hidden="true"></canvas>
   <footer><strong>Гостиная</strong><small></small></footer>
@@ -317,6 +338,12 @@ dialog.win>i{position:absolute;top:-30%;width:2cqw;height:3cqw;border-radius:2px
 </span></button><button class="roomCard" id="bath"><span class="bubble">
   <canvas width="740" height="564" aria-hidden="true"></canvas>
   <footer><strong>Ванная</strong><small></small></footer>
+</span></button><button class="roomCard" id="outside"><span class="bubble">
+  <canvas width="740" height="564" aria-hidden="true"></canvas>
+  <footer><strong>Вокруг дома</strong><small></small></footer>
+</span></button><button class="roomCard" id="garage"><span class="bubble">
+  <canvas width="740" height="564" aria-hidden="true"></canvas>
+  <footer><strong>Гараж</strong><small></small></footer>
 </span></button></div></div>
 </section></main>
 <div id="playfield" hidden>
@@ -328,7 +355,7 @@ dialog.win>i{position:absolute;top:-30%;width:2cqw;height:3cqw;border-radius:2px
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4"/></svg>
   <span id="timerTitle">Сборка</span><output id="elapsed" role="timer">00:00</output>
   <svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" stroke="currentColor" fill="none" stroke-width="2"/></svg>
-  <select id="limit" aria-label="Время на сборку"><option value="0">Секундомер</option><option value="3">3 минуты</option><option value="5">5 минут</option><option value="10">10 минут</option></select>
+  <select id="limit" aria-label="Время на сборку"><option value="0">Секундомер</option><option value="3">3 минуты</option><option value="5">5 минут</option><option value="10">10 минут</option><option value="20">20 минут</option><option value="30">30 минут</option></select>
 </div>
 <div id="sortStats"><span id="itemCount"></span><span id="mistakes" title="Неверный лоток добавляет 7 секунд"></span></div>
 <span id="penalty" role="status" hidden></span>
