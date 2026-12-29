@@ -1,8 +1,13 @@
-// The forty-eight loose things of the bathroom: what they look like and how they sit when put away.
+// The loose things of the bathroom: what they look like and how they sit when put away.
 import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {add,group,box,cyl,ball,ring,shadow,texture,types,PI} from './models.js'
 import {mat} from './real.js'
 import {label,decal,printed,terry,striped,wicker,tube as strand} from './bathArt.js'
+import {garments,towel,hungHandTowel,droppedRobe} from './bathCloth.js'
+import {trash} from './bathTrash.js'
+import {packs} from './bathPacks.js'
+import {extras} from './bathExtra.js'
 
 const white='#fbf8f2',ink='#3a3f4b',gold='#d8b25a'
 const glass=(color,opacity=.72)=>mat(color,.08,0,{transparent:true,opacity})
@@ -10,7 +15,7 @@ const glass=(color,opacity=.72)=>mat(color,.08,0,{transparent:true,opacity})
 // Number, key, name, place, seat in that place and where it lies at the start.
 export const bathThings=[
   [1,'shampoo','Голубой шампунь','b-p1','tubFar'],[2,'balm','Жёлтый бальзам','b-p1','sillRight'],[3,'mask','Маска для волос','b-p1','counterLeft'],
-  [4,'gel','Розовый гель','b-p2','waterEdge'],[5,'foam','Пена для ванны','b-p2','benchTop1'],[6,'scrub','Лавандовый скраб','b-p2','sillPlant'],
+  [4,'gel','Гель для душа','b-p2','waterEdge'],[5,'foam','Пена для ванны','b-p2','benchTop1'],[6,'scrub','Лавандовый скраб','b-p2','sillPlant'],
   [7,'duck','Жёлтая утка','b-net','water1'],[8,'whale','Голубой кит','b-net','water2'],[9,'boat','Красный кораблик','b-net','tubRim'],
   [10,'loofah','Розовая мочалка','b-loofah','tubLeft'],
   [11,'brush-blue','Голубая зубная щётка','b-cup','basinRim'],[12,'brush-pink','Розовая зубная щётка','b-cup','byMirror'],[13,'paste','Зубная паста','b-cup','counterFront'],
@@ -29,14 +34,20 @@ export const bathThings=[
   [44,'pyjama','Пижамные штаны','b-basket','floorBench'],
   [45,'tissue','Смятая салфетка','b-bin','floorBin'],[46,'pad','Ватный диск','b-bin','inBasin'],[47,'empty-tube','Пустой тюбик','b-bin','floorTubLeg'],[48,'wrapper','Обёртка','b-bin','floorExit'],
   [49,'roll-brush','Круглая расчёска','b-d1','floorRoll'],[50,'paddle','Массажная расчёска','b-d1','floorPaddle'],[51,'curlers','Бигуди','b-d1','floorCurlers'],
-  [52,'pads','Ватные диски','b-d2','floorPads'],[53,'face-scrub','Скраб для лица','b-d2','floorScrub']
+  [52,'pads','Ватные диски','b-d2','floorPads'],[53,'face-scrub','Скраб для лица','b-d2','floorScrub'],
+  [54,'jeans','Грязные джинсы','b-basket','floorJeans'],[55,'shirt','Клетчатая рубашка','b-basket','floorShirt'],[56,'dress','Платье в горошек','b-basket','floorDress'],
+  [57,'shorts','Зелёные шорты','b-basket','floorShorts'],[58,'sweater','Горчичный свитер','b-basket','floorSweater'],[59,'apron','Испачканный фартук','b-basket','floorApron'],
+  [60,'backbrush','Щётка для спины','b-loofah','floorBackbrush'],[61,'frog','Заводная лягушка','b-net','water3'],[62,'bombs','Бомбочки для ванны','b-p2','floorBombs'],
+  [63,'pumice','Пемза','b-p5','floorPumice'],[64,'deodorant','Дезодорант','b-tray','floorDeodorant'],[65,'perfume','Флакон духов','b-tray','floorPerfume'],
+  [66,'headband','Ободок с ушками','b-d1','floorHeadband'],[67,'hairdryer','Фен','b-dryer','floorDryer'],[68,'rolls','Туалетная бумага','b-paper','floorRolls'],
+  [69,'cardboard','Картонная втулка','b-bin','floorCardboard']
 ].map(([id,key,title,dest,spot],i,all)=>({id,key:'b-'+key,title,dest,spot,seat:all.slice(0,i).filter(row=>row[3]===dest).length}))
 
-export const bathSorting=items=>[['Вещи: ванна',[1,10]],['Вещи: раковина',[11,23],[49,53]],['Вещи: текстиль',[24,34]],['Вещи: стирка',[35,44]],['Мусор',[45,48]]]
+export const bathSorting=items=>[['Вещи: ванна',[1,10],[60,63]],['Вещи: раковина',[11,23],[49,53],[64,68]],['Вещи: текстиль',[24,34]],['Вещи: стирка',[35,44],[54,59]],['Мусор',[45,48],[69,69]]]
   .map(([name,...ranges])=>[name,items.filter(it=>ranges.some(([from,to])=>it.id>=from&&it.id<=to)),0])
 
 const places={'b-p1':'Полка для волос','b-p2':'Средства для ванны','b-p3':'Большие полотенца','b-p4':'Маленькие полотенца','b-p5':'Полка для мыла','b-p6':'Полка для стирки',
-  'b-d1':'Расчёски и заколки','b-d2':'Уход за лицом','b-net':'Сетка на ванне','b-loofah':'Крючок для мочалки','b-robe':'Крючок для халата','b-wet':'Крючок для полотенца',
+  'b-d1':'Расчёски и заколки','b-d2':'Уход за лицом','b-net':'Сетка на ванне','b-loofah':'Мочалка и щётка','b-dryer':'Держатель для фена','b-paper':'Корзинка для бумаги','b-robe':'Крючок для халата','b-wet':'Крючок для полотенца',
   'b-cup':'Стакан','b-tray':'Поднос','b-ring':'Кольцо','b-basket':'Корзина для белья','b-bin':'Ведро','b-bench':'Под скамейкой','b-rug':'Место коврика'}
 
 // Containers.
@@ -77,8 +88,7 @@ function rolled(p,c){
   strand(p,turns,.014,mat('#fff3df',.95),110)
 }
 function spread(p,c,w,d,edge=white){
-  box(p,c,0,.035,0,w,.06,d,.025)
-  for(const s of [-1,1])box(p,edge,s*(w/2-.09),.068,0,.06,.01,d*.96,.003)
+  towel(p,c,w,d,edge)
   // The amber tab marks the edge a fold starts from.
   box(p,'#eda51e',-w/2+.02,.075,0,.07,.03,.2,.012)
 }
@@ -155,22 +165,6 @@ function slipper(p){
     for(const k of [0,1])box(p,'#d8d2cc',s*.09,.11-k*.022,.38,.09,.004,.004).rotation.z=s*(.08-k*.2)
   }
 }
-function sock(p,c,stripe){
-  box(p,c,0,.05,-.08,.15,.09,.36,.04)
-  box(p,c,.09,.05,.12,.3,.09,.14,.04)
-  for(const z of [-.2,-.12,-.04])box(p,stripe,0,.097,z,.152,.008,.035,.003)
-}
-function garment(p,c,legs){
-  if(legs){
-    box(p,c,0,.05,-.14,.42,.09,.2,.035)
-    for(const s of [-1,1])box(p,c,s*.12,.05,.14,.17,.085,.48,.035).rotation.y=s*.16
-    for(const [x,z] of [[-.1,-.14],[.12,.02],[-.13,.22],[.15,.28],[.05,-.16]])dot(p,'#ffe27a',x,.1,z,.025)
-  }else{
-    box(p,c,0,.05,0,.44,.09,.46,.04)
-    for(const s of [-1,1])box(p,c,s*.27,.05,-.13,.2,.08,.17,.03).rotation.y=s*.5
-    cyl(p,white,0,.096,-.2,.085,.012,.085,18)
-  }
-}
 function looks(p,names){
   return Object.fromEntries(names.map(name=>[name,group(p,0,0,0)]))
 }
@@ -198,11 +192,6 @@ const models={
   'b-loofah':pouf,
   'b-brush-blue':p=>toothbrush(p,'#4d8fd6'),
   'b-brush-pink':p=>toothbrush(p,'#ef7fa6'),
-  'b-paste':p=>{
-    cyl(p,'#2f7fc4',0,.05,0,.045,.1,.045,14)
-    box(p,white,0,.28,0,.14,.36,.08,.035);box(p,'#2f7fc4',0,.24,.042,.142,.1,.008,.003)
-    box(p,'#e0565a',0,.34,.042,.142,.05,.008,.003);box(p,white,0,.48,0,.16,.05,.02,.006)
-  },
   'b-soap-pump':p=>pump(p,glass('#f4d35e',.88),.13,.3,brass,'daisies'),
   'b-rinse':p=>{bottle(p,glass('#4fc3e6',.72),.12,.4,white);cyl(p,white,0,.2,0,.123,.12,.123,24);cyl(p,white,0,.53,0,.065,.05,.065,16)},
   'b-hairbrush':p=>{
@@ -280,8 +269,7 @@ const models={
   },
   'b-hand-towel':p=>{
     const blue='#8fb8e8',{loose,stored}=looks(p,['loose','stored'])
-    box(loose,terry(blue,1,2),0,.3,0,.36,.6,.06,.025);box(loose,terry(blue,1,1),0,.62,-.08,.36,.05,.2,.02)
-    decal(loose,'sprig',0,.2,.033,.22)
+    hungHandTowel(loose,blue)
     const cloth=terry(blue,1,2)
     drape(stored,cloth,.34,.42,.74,.03,.035)
     box(stored,cloth,0,.74,-.02,.34,.08,.1,.035)
@@ -297,9 +285,7 @@ const models={
   'b-cloth-mint':p=>smallTowel(p,'#98b9e8'),
   'b-robe':p=>{
     const {loose,stored}=looks(p,['loose','stored']),cloth=terry('#f8e8c6',2,2)
-    // Thrown over the edge of the bench.
-    box(loose,cloth,0,.82,.02,.6,.2,.56,.09);box(loose,cloth,0,.58,.32,.54,.5,.14,.06)
-    box(loose,terry('#ecd5a6',2,1),.14,.38,.4,.09,.75,.05,.022);ball(loose,cloth,-.16,.9,-.05,.17,.11,.2)
+    droppedRobe(loose)
     hungRobe(stored,cloth)
     stored.scale.setScalar(1.14)
     return {loose,stored}
@@ -331,53 +317,10 @@ const models={
     },.34,.4,0,.23,.093)
     decal(p,'olive',0,.32,.096,.24)
   },
-  'b-detergent':p=>{
-    const yellow=mat('#f7ca45',.35)
-    box(p,yellow,0,.29,0,.44,.58,.28,.12);ball(p,yellow,-.04,.56,0,.19,.09,.13)
-    cyl(p,mat('#9fc9b4',.4),-.09,.68,0,.095,.13,.095,20)
-    ring(p,yellow,.13,.57,0,.11,.042)
-    decal(p,'daisies',0,.29,.145,.38)
-  },
-  'b-softener':p=>{
-    const rose=mat('#f59ab2',.32)
-    cyl(p,rose,0,.27,0,.17,.54,.18,28).scale.z=.75;ball(p,rose,0,.54,0,.17,.08,.128)
-    cyl(p,white,0,.64,0,.11,.15,.11,22)
-    label(p,'daisies',.29,.176,.42,.75)
-  },
-  'b-powder':p=>{
-    box(p,'#5aa0dc',0,.27,0,.5,.54,.24,.02);box(p,'#8fc4ee',0,.545,0,.5,.02,.24,.008)
-    printed(p,(c,w,h)=>{
-      for(const [y,color] of [[150,'#8fc4ee'],[190,'#f4faff']]){
-        c.fillStyle=color;c.beginPath();c.moveTo(0,y)
-        for(let x=0;x<=w;x+=16)c.lineTo(x,y+Math.sin(x/34+y)*16)
-        c.lineTo(w,h);c.lineTo(0,h);c.fill()
-      }
-      for(const [x,y,r] of [[60,80,30],[140,52,19],[196,108,25],[104,128,11],[215,44,9]]){
-        c.strokeStyle='#ffffff';c.lineWidth=5;c.fillStyle='#ffffff55';c.beginPath();c.arc(x,y,r,0,PI*2);c.fill();c.stroke()
-      }
-    },.49,.52,0,.27,.122)
-  },
-  'b-sock-a':p=>sock(p,'#f4f2ee','#e8635a'),
-  'b-sock-b':p=>sock(p,'#f4f2ee','#3fb3b0'),
-  'b-tee':p=>garment(p,'#f6a67f',false),
-  'b-pyjama':p=>garment(p,'#41528f',true),
-  'b-tissue':p=>{
-    for(const [x,y,z,r] of [[0,.1,0,.13],[.08,.08,.05,.09],[-.09,.07,-.03,.09],[.01,.16,-.06,.07]])ball(p,white,x,y,z,r,r*.75,r)
-  },
-  'b-pad':p=>{
-    cyl(p,white,0,.035,0,.16,.06,.16,24);ball(p,'#e6b9a4',.04,.066,.02,.07,.008,.055)
-    ring(p,'#e4e0d8',0,.066,0,.12,.007).rotation.x=PI/2
-  },
-  'b-empty-tube':p=>{
-    box(p,'#dfe5e8',0,.05,0,.34,.055,.13,.02).rotation.y=.2
-    cyl(p,white,.19,.05,-.04,.035,.07,.045,10).rotation.z=PI/2
-    ring(p,'#c5ced3',-.19,.07,.04,.055,.022).rotation.y=1.1
-  },
-  'b-wrapper':p=>{
-    box(p,'#e85fa0',0,.05,0,.26,.035,.2,.012).rotation.set(.2,.5,.1)
-    box(p,'#ffd04a',.08,.085,.02,.18,.025,.11,.008).rotation.set(-.3,-.2,.2)
-    box(p,'#5ec4d6',-.09,.075,-.04,.13,.025,.12,.008).rotation.set(.1,1,-.3)
-  }
+  ...garments,
+  ...trash,
+  ...packs,
+  ...extras,
 }
 // A shape in the XY plane given thickness: the hull and the sails of the boat.
 function slab(p,color,points,depth,bevel=0){
@@ -506,12 +449,23 @@ function paw(p,y,z){
   ball(p,white,0,y,z,.055,.045,.008)
   for(const x of [-.065,-.022,.022,.065])ball(p,white,x,y+.075-Math.abs(x)*.4,z,.022,.026,.008)
 }
-// A bar in its paper, a leaf or a flower printed on it.
+// A paper band round the middle of a bar, its corners as round as the soap.
+const band=(()=>{
+  const w=.119,h=.084,r=.07,shape=new T.Shape()
+  for(const [x,y,from] of [[w-r,h-r,0],[r-w,h-r,.5],[r-w,r-h,1],[w-r,r-h,1.5]])shape.absarc(x,y,r,from*PI,(from+.5)*PI)
+  const geo=new T.ExtrudeGeometry(shape,{depth:.13,bevelEnabled:false,curveSegments:12})
+  geo.translate(0,0,-.065);geo.rotateY(PI/2)
+  return geo
+})()
+const bar=new RoundedBoxGeometry(.34,.16,.23,6,.07)
+// A rounded bar in its paper, a leaf or a flower printed on it.
 function soapBar(p,paper,art){
-  box(p,paper,0,.11,0,.32,.2,.22,.035)
-  box(p,'#fbf7ec',0,.11,0,.14,.208,.228,.012)
-  decal(p,art,0,.11,.117,.17)
-  decal(p,art,0,.215,0,.17).rotation.x=-PI/2
+  for(const [geo,color] of [[bar,paper],[band,'#fbf7ec']]){
+    const m=add(p,new T.Mesh(geo,mat(color,.45)),0,.09,0)
+    m.castShadow=m.receiveShadow=true
+  }
+  decal(p,art,0,.09,.121,.12)
+  decal(p,art,0,.176,0,.13).rotation.x=-PI/2
 }
 function bigTowel(p,c){
   const {loose,stored}=looks(p,['loose','stored'])
@@ -530,7 +484,10 @@ const sizes={'b-mask':[.14,.2],'b-scrub':[.15,.2],'b-duck':[.23,.25],'b-whale':[
   'b-towel-cream':[.08,.42],'b-towel-peach':[.08,.42],'b-towel-blue':[.08,.42],'b-cloth-white':[.06,.32],'b-cloth-pink':[.06,.32],'b-cloth-mint':[.06,.32],
   'b-robe':[.45,.36],'b-stripes':[.4,.3],'b-slipper-a':[.17,.32],'b-slipper-b':[.17,.32],'b-rug':[.16,.75],
   'b-bar-a':[.11,.22],'b-bar-b':[.11,.22],'b-sock-a':[.06,.25],'b-sock-b':[.06,.25],'b-tee':[.06,.34],'b-pyjama':[.06,.34],
-  'b-tissue':[.1,.2],'b-pad':[.05,.2],'b-empty-tube':[.05,.22],'b-wrapper':[.06,.2],'b-detergent':[.36,.26],'b-powder':[.28,.26]}
+  'b-jeans':[.06,.34],'b-shirt':[.06,.36],'b-dress':[.06,.34],'b-shorts':[.06,.3],'b-sweater':[.06,.36],'b-apron':[.06,.36],
+  'b-tissue':[.1,.2],'b-pad':[.05,.2],'b-empty-tube':[.05,.22],'b-wrapper':[.06,.2],'b-detergent':[.36,.26],'b-softener':[.36,.26],'b-powder':[.32,.28],'b-paste':[.28,.14],
+  'b-backbrush':[.09,.34],'b-frog':[.15,.22],'b-bombs':[.18,.22],'b-pumice':[.09,.22],'b-deodorant':[.27,.14],'b-perfume':[.22,.2],
+  'b-headband':[.05,.25],'b-hairdryer':[.15,.26],'b-rolls':[.2,.27],'b-cardboard':[.09,.2]}
 
 export function bathItems(scene,items,spots){
   for(const {id,key,title,dest,seat,spot} of bathThings){
@@ -555,24 +512,27 @@ export function bathItems(scene,items,spots){
 // Seats as x, y above the floor of the place, z and a turn.
 const seats={
   'b-p1':[[0,0,0],[.46,0,0],[-.46,0,0]],
-  'b-p2':[[-.46,0,0],[0,0,0],[.46,0,0]],
+  'b-p2':[[-.6,0,0],[-.25,0,0],[.1,0,0],[.52,0,0]],
   'b-p3':[[-.46,0,.02],[0,0,.05],[.46,0,.02]],
   // The small ones lie in one pile.
   'b-p4':[[0,0,0],[0,.14,0],[0,.28,0]],
-  'b-p5':[[-.65,.08,0],[-.25,.08,0],[.55,0,0]],
+  'b-p5':[[-.65,.08,0],[-.25,.08,0],[.78,0,0],[.27,0,0,-1.57]],
   'b-p6':[[-.65,0,0],[0,0,0],[.65,0,0]],
-  'b-net':[[0,.47,.14],[-.18,.12,.14],[.18,.1,.14]],
-  'b-loofah':[[0,.1,0]],
+  'b-net':[[0,.47,.14],[-.18,.12,.14],[.18,.1,.14],[0,.14,.24]],
+  'b-loofah':[[.2,.1,0],[-.22,-.05,.02]],
+  'b-dryer':[[0,.12,-.1]],
+  'b-paper':[[0,0,0]],
   'b-robe':[[0,0,0]],
   'b-wet':[[0,.2,0]],
   'b-ring':[[0,.05,0]],
   'b-cup':[[-.09,.06,0],[.02,.06,-.04],[.08,.06,.05]],
-  'b-tray':[[-.16,.04,0],[.16,.04,0]],
-  'b-d1':[[-1.04,0,0],[-.05,0,0,1.57],[.32,0,-.2],[.32,0,.24],[-.71,0,0],[-.37,0,.02],[.83,0,0]],
+  'b-tray':[[-.24,.04,-.1],[.24,.04,-.1],[-.22,.04,.12],[.2,.04,.12,-.7]],
+  'b-d1':[[-1.04,0,0],[-.05,0,0,1.57],[.32,0,-.2],[.32,0,.24],[-.71,0,0],[-.37,0,.02],[.86,0,.22],[.86,0,-.22]],
   'b-d2':[[-.95,0,0],[-.48,0,0],[0,0,0],[.48,0,0],[.95,0,0]],
   'b-bench':[[-.4,0,0,-.15],[.4,0,0,.15]],
-  'b-basket':[[-.14,.1,-.08,.4],[.16,.2,.05,-.6],[-.05,.34,.08,1.2],[.02,.46,-.06,.1]],
-  'b-bin':[[-.08,0,0],[.08,.06,.05],[-.02,.14,-.06],[.03,.24,.02]],
+  'b-basket':[[-.14,.06,-.08,.4],[.16,.12,.05,-.6],[-.05,.2,.08,1.2],[.02,.28,-.06,.1],[-.1,.36,.06,-.9],
+    [.12,.44,-.05,.8],[-.06,.52,-.08,1.9],[.08,.6,.08,-.3],[-.08,.68,0,.6],[.05,.76,.02,-1.4]],
+  'b-bin':[[-.08,0,0],[.08,.06,.05],[-.02,.14,-.06],[.03,.24,.02],[0,.34,-.02]],
   'b-rug':[[0,0,0]]
 }
 // In these places things take their seats in the order they arrive.

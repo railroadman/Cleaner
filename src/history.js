@@ -1,9 +1,9 @@
 // The finished runs of every room, kept in the browser, and the tables that show them.
-const RECORDS={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.85',bath:'cleaner.best.bath.53',garage:'cleaner.best.garage.120',
+const RECORDS={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.85',bath:'cleaner.best.bath.69',garage:'cleaner.best.garage.120',
   outside:'cleaner.best.outside.46',stable:'cleaner.best.stable.56',poultry:'cleaner.best.poultry.60'}
 export const recordKey=room=>RECORDS[room]
 // The bathroom was built anew, so its runs start over.
-const key=room=>'cleaner.history.'+room+(room==='bath'?'.53':'')
+const key=room=>'cleaner.history.'+room+(room==='bath'?'.69':'')
 // The best time was kept alone, without a date, before the runs were listed.
 // That record is put aside: a run that is sorted but never finished would otherwise take its place.
 const oldKey=room=>key(room)+'.before'

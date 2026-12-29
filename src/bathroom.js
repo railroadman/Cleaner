@@ -30,6 +30,12 @@ export const spots={
   floorFrontWasher:[3.05,0,-2.35,.3,'floor'],floorBench:[2.2,0,-.7,-.4,'floor'],floorBin:[-2.3,0,-2.9,.2,'floor'],
   floorRoll:[3.5,0,1.1,.6,'floor'],floorPaddle:[.1,0,.7,-.5,'floor'],floorCurlers:[1.6,0,2.6,.3,'floor'],
   floorPads:[-2.4,0,3.1,0,'floor'],floorScrub:[4.2,0,2.2,.4,'floor'],
+  floorJeans:[-1.2,0,-1.7,.5,'floor'],floorShirt:[1.55,0,-1.6,-.4,'floor'],floorDress:[-1.1,0,3.5,.8,'floor'],
+  floorShorts:[.6,0,2.0,-.9,'floor'],floorSweater:[4.3,0,3.4,.3,'floor'],floorApron:[2.5,0,.85,-.2,'floor'],
+  floorBackbrush:[-1.9,0,1.3,.9,'floor'],water3:[-3.75,1.08,-1.3,.5,'water'],floorBombs:[-.4,0,-2.5,0,'floor'],
+  floorPumice:[-3.6,0,2.7,.7,'floor'],floorDeodorant:[.9,0,.9,-.3,'floor'],floorPerfume:[3.0,0,2.3,.4,'floor'],
+  floorHeadband:[-1.7,0,2.7,1.2,'floor'],floorDryer:[.1,0,-.7,-.7,'floor'],floorRolls:[-3.2,0,3.9,.2,'floor'],
+  floorCardboard:[1.9,0,3.4,.5,'floor'],
   inBasin:[-.45,2.0,-3.68,.3,'rest'],floorTubLeg:[-2.75,0,1.95,.8,'floor'],floorExit:[1.1,0,3.7,-.6,'floor'],
   rugRolled:[-2.6,0,3.8,0,'rest']
 }
@@ -45,7 +51,7 @@ export const anchors={
 }
 const RUG={x0:-2.8,x1:-1.5,z0:-1.6,z1:2.0}
 export const bathFloor=(x,z)=>x>RUG.x0&&x<RUG.x1&&z>RUG.z0&&z<RUG.z1?.05:0
-const SOLID=[[-5.3,-3.0,-2.35,2.15],[-5.3,-4.3,2.35,4.4],[-3.4,-2.6,-4.4,-3.0],[-2.05,1.0,-4.4,-3.15],[1.6,3.4,-4.4,-3.05],[3.65,5.3,-4.4,-3.05],[2.7,4.7,-1.65,-.75]]
+const SOLID=[[-5.3,-3.0,-2.35,2.15],[-5.3,-4.3,2.35,4.4],[-3.4,-2.6,-4.4,-3.0],[-2.05,1.0,-4.4,-3.15],[1.6,3.4,-4.4,-3.05],[3.65,5.3,-4.4,-3.05],[2.7,4.7,-1.65,-.75],[4.2,5.1,.3,1.2]]
 export const bathFits=(x,z,r)=>x>-5.15+r&&x<5.15-r&&z>-4.2+r&&z<4.25-r&&
   !SOLID.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)
 
@@ -331,9 +337,24 @@ function furniture(ctx,surfaces){
     shelf(scene,-3.55,y,-4.1,1.6,.55)
     place(scene,key,-3.55,y+.4,-4.12,1.55,.7,.5,name)
   }
-  cyl(scene,brass,-3.15,1.98,-4.3,.08,.12,.08,16).rotation.x=PI/2
-  ball(scene,brass,-3.15,1.98,-4.2,.06)
-  place(scene,'b-loofah',-3.15,1.62,-4.18,.55,.7,.4,'Крючок для мочалки')
+  for(const x of [-3.15,-3.57]){
+    cyl(scene,brass,x,1.98,-4.3,.08,.12,.08,16).rotation.x=PI/2
+    ball(scene,brass,x,1.98,-4.2,.06)
+  }
+  place(scene,'b-loofah',-3.35,1.62,-4.18,.95,.7,.4,'Мочалка и щётка')
+  // The hairdryer hangs in a brass loop on an oak plate.
+  box(scene,oak,4.45,2.68,-4.37,.36,.5,.06,.02)
+  box(scene,brass,4.45,2.62,-4.3,.06,.05,.1,.012)
+  ring(scene,brass,4.45,2.62,-4.14,.135,.022).rotation.x=PI/2
+  place(scene,'b-dryer',4.45,2.7,-4.18,.8,.8,.45,'Держатель для фена')
+  // A low basket for the spare paper.
+  const paper=group(scene,4.65,0,.75),plait=wicker(7,2)
+  shadow(paper,0,.008,0,1.3,1.3,.4)
+  const wall=add(paper,new T.Mesh(new T.CylinderGeometry(.42,.36,.26,32,1,true),plait),0,.13,0)
+  wall.castShadow=wall.receiveShadow=true
+  cyl(paper,'#c08a4d',0,.03,0,.36,.06,.36,32)
+  ring(paper,mat('#b57f45',.8),0,.26,0,.42,.035).rotation.x=PI/2
+  place(paper,'b-paper',0,.35,0,.9,.6,.9,'Корзинка для бумаги')
 
   bathtub(scene,surfaces)
   toyNet(scene,zone,named)
@@ -350,21 +371,21 @@ function furniture(ctx,surfaces){
   ring(scene,porcelain,-1.65,2.32,-3.82,.185,.018).rotation.x=PI/2
   label(group(scene,-1.65,0,-3.82),'bluesprig',2.11,.188,.34)
   place(scene,'b-cup',-1.65,2.25,-3.82,.5,.6,.45,'Стакан')
-  box(scene,oak,.5,1.93,-3.8,.66,.06,.46,.025)
-  place(scene,'b-tray',.5,2.2,-3.8,.66,.55,.45,'Поднос')
+  box(scene,oak,.55,1.93,-3.8,1.0,.06,.56,.025)
+  place(scene,'b-tray',.55,2.2,-3.8,1.0,.55,.55,'Поднос')
   cyl(scene,brass,1.25,2.45,-4.3,.09,.1,.09,16).rotation.x=PI/2
   ring(scene,brass,1.25,2.2,-4.2,.23,.028)
   place(scene,'b-ring',1.25,1.85,-4.15,.55,.9,.4,'Кольцо')
 
   // The washing machine under its wooden top.
-  const washer=group(scene,2.5,0,-3.75)
+  const washer=ctx.washer=group(scene,2.5,0,-3.75)
   shadow(washer,0,.008,.2,2.2,2.1,.45)
   box(washer,porcelain,0,.93,0,1.6,1.86,1.24,.08)
   box(washer,oak,0,1.94,0,1.74,.12,1.36,.035)
   const chrome=mat('#c9ced2',.22,.8)
   cyl(washer,porcelain,0,.82,.6,.56,.08,.56,40).rotation.x=PI/2
-  ring(washer,chrome,0,.82,.65,.47,.075)
-  ring(washer,mat('#8d959b',.3,.7),0,.82,.66,.37,.04)
+  // The door itself is hung by the wash.
+  ring(washer,chrome,0,.82,.645,.41,.025)
   const drum=texture(256,256,c=>{
     const g=c.createRadialGradient(128,128,10,128,128,128)
     g.addColorStop(0,'#59636b');g.addColorStop(.6,'#8e989f');g.addColorStop(1,'#353d43')
@@ -402,6 +423,7 @@ function laundry(ctx){
     ['b-basket',4.3,-3.7,.55,1.35,'#c08a4d','#b37c40','Корзина для белья','basket'],
     ['b-bin',-3.0,-3.4,.36,1.0,'#efe3c8','#e3d3b0','Ведро','bin']]){
     const g=group(scene,x,0,z)
+    if(kind==='basket')ctx.basket=g
     shadow(g,0,.008,0,r*3.4,r*3.4,.45)
     const woven=kind==='basket'&&wicker(7,4)
     const wall=add(g,new T.Mesh(new T.CylinderGeometry(r,r*.84,h,32,1,true),woven||mat(color,.3,0,{side:T.DoubleSide})),0,h/2,0)

@@ -1,4 +1,4 @@
-"""The bathroom round: 53 things, 19 places, 6 jobs. Build first, then run with Python Playwright and Chrome."""
+"""The bathroom round: 69 things, 21 places, 7 jobs. Build first, then run with Python Playwright and Chrome."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -9,7 +9,8 @@ SIZE=(1360,852)
 DEST={**{n:'b-p1' for n in (1,2,3)},**{n:'b-p2' for n in (4,5,6)},**{n:'b-net' for n in (7,8,9)},10:'b-loofah',
   **{n:'b-cup' for n in (11,12,13)},14:'b-tray',15:'b-tray',**{n:'b-d1' for n in (16,17,18,19)},**{n:'b-d2' for n in (20,21,22)},23:'b-ring',
   **{n:'b-p3' for n in (24,25,26)},**{n:'b-p4' for n in (27,28,29)},30:'b-robe',31:'b-wet',32:'b-bench',33:'b-bench',34:'b-rug',
-  35:'b-p5',36:'b-p5',37:'b-p5',**{n:'b-p6' for n in (38,39,40)},**{n:'b-basket' for n in (41,42,43,44)},**{n:'b-bin' for n in (45,46,47,48)},49:'b-d1',50:'b-d1',51:'b-d1',52:'b-d2',53:'b-d2'}
+  35:'b-p5',36:'b-p5',37:'b-p5',**{n:'b-p6' for n in (38,39,40)},**{n:'b-basket' for n in (41,42,43,44)},**{n:'b-bin' for n in (45,46,47,48)},49:'b-d1',50:'b-d1',51:'b-d1',52:'b-d2',53:'b-d2',**{n:'b-basket' for n in range(54,60)},
+  60:'b-loofah',61:'b-net',62:'b-p2',63:'b-p5',64:'b-tray',65:'b-tray',66:'b-d1',67:'b-dryer',68:'b-paper',69:'b-bin'}
 JOB_KEYS={'mirror':'2','sink':'2','taps':'2','tub':'4','floor':'3'}
 
 errors=[]
@@ -32,7 +33,7 @@ def reopen(page):
     page.reload()
     return open_bath(page)
 
-def state(page): return page.evaluate("JSON.parse(localStorage.getItem('cleaner.bath.5'))")
+def state(page): return page.evaluate("JSON.parse(localStorage.getItem('cleaner.bath.7'))")
 def places(page): return page.evaluate("document.querySelector('#room').places()")
 def item(page,n): return places(page)['items'][str(n)]
 def slot(page,key): return places(page)['slots'][key]
@@ -87,9 +88,14 @@ def edge_drag(page,n,share=1,release=True):
     if release:
         page.mouse.up();page.wait_for_timeout(600)
 
+def wash(page):
+    control(page,'washer')
+    control(page,'basket',9000)
+
 def finish_everything(page):
-    put_all(page,[4,7,8])
-    put_all(page,[n for n in range(1,54) if n!=34])
+    put_all(page,[4,7,8,61])
+    put_all(page,[n for n in range(1,70) if n!=34])
+    wash(page)
     drag(page,item(page,34),slot(page,'b-bench'))
     control(page,'plug',3500)
     for job in JOB_KEYS: rub(page,job)
@@ -101,18 +107,18 @@ def test_room(browser):
     assert page.locator('.tool:visible').count()==4
     assert [b.inner_text().split('\n')[-1] for b in tools(page)]==['Рука','Салфетка','Швабра','Щётка для ванны']
     assert page.locator('#choices button').count()==0
-    assert len(places(page)['slots'])==19
+    assert len(places(page)['slots'])==21
 
 def test_sorting(browser):
     page=open_bath(fresh(browser))
-    assert len(state(page)['items'])==53
-    assert page.inner_text('#itemCount')=='Вещи 0/53' and page.inner_text('#eggCount')=='Уборка 0/6'
-    put_all(page,[4,7,8])
-    put_all(page,[n for n in range(1,54) if n!=34])
+    assert len(state(page)['items'])==69
+    assert page.inner_text('#itemCount')=='Вещи 0/69' and page.inner_text('#eggCount')=='Уборка 0/7'
+    put_all(page,[4,7,8,61])
+    put_all(page,[n for n in range(1,70) if n!=34])
     drag(page,item(page,34),slot(page,'b-bench'))    # the mat waits for a dry floor
     rub(page,'floor')
     put_all(page,[34])
-    assert page.inner_text('#itemCount')=='Вещи 53/53' and page.inner_text('#mistakes')=='Ошибки 0'
+    assert page.inner_text('#itemCount')=='Вещи 69/69' and page.inner_text('#mistakes')=='Ошибки 0'
 
 def test_mistakes(browser):
     page=open_bath(fresh(browser))
@@ -128,7 +134,7 @@ def test_old_save(browser):
     page.reload()
     page.wait_for_selector('#loader',state='detached',timeout=60000)
     page.click('#house')
-    assert page.inner_text('#bath small')=='53 предмета'
+    assert page.inner_text('#bath small')=='69 предметов'
 
 def test_phone(browser):
     page=open_bath(fresh(browser,(360,740),True))
@@ -157,21 +163,39 @@ def test_partial_saved(browser):
     reopen(page)
     assert state(page)['bath']['mirror']==before
 
+def test_wash(browser):
+    page=open_bath(fresh(browser))
+    control(page,'washer')
+    control(page,'basket')                           # empty yet
+    assert state(page)['tasks'][6] is False
+    control(page,'washer')
+    put_all(page,[41,42,43,44,54,55,56,57,58,59])
+    control(page,'basket')                           # the door is shut
+    assert state(page)['tasks'][6] is False
+    control(page,'washer')
+    control(page,'basket',1200)
+    reopen(page)                                     # a pour cut short is not counted
+    assert state(page)['tasks'][6] is False
+    wash(page)
+    assert state(page)['tasks'][6] is True and page.inner_text('#eggCount')=='Уборка 1/7'
+    reopen(page)
+    assert state(page)['tasks'][6] is True and page.inner_text('#mistakes')=='Ошибки 0'
+
 def test_drain(browser):
     page=open_bath(fresh(browser))
     control(page,'plug')
     assert state(page)['bath']['water']==1 and not state(page)['tasks'][0]
-    put_all(page,[4,7,8])
+    put_all(page,[4,7,8,61])
     control(page,'plug',3500)
     assert state(page)['bath']['water']==0 and state(page)['tasks'][0] is True
     control(page,'tapBath',8000)
     assert state(page)['bath']['water']==1           # the tap shuts itself
     control(page,'plug',3500)
-    assert state(page)['tasks'][0] is True and page.inner_text('#eggCount')=='Уборка 1/6'
+    assert state(page)['tasks'][0] is True and page.inner_text('#eggCount')=='Уборка 1/7'
 
 def test_reload_mid_drain(browser):
     page=open_bath(fresh(browser))
-    put_all(page,[4,7,8])
+    put_all(page,[4,7,8,61])
     control(page,'plug',800)
     reopen(page)
     control(page,'plug',3500)
@@ -180,11 +204,11 @@ def test_reload_mid_drain(browser):
 def test_towels(browser):
     page=open_bath(fresh(browser))
     drag(page,item(page,24),slot(page,'b-p3'))       # not folded yet
-    assert page.inner_text('#itemCount')=='Вещи 0/53' and page.inner_text('#mistakes')=='Ошибки 0'
+    assert page.inner_text('#itemCount')=='Вещи 0/69' and page.inner_text('#mistakes')=='Ошибки 0'
     tap(page,item(page,24))
     assert 24 in state(page)['bath']['folded']
     drag(page,item(page,24),slot(page,'b-p3'))
-    assert page.inner_text('#itemCount')=='Вещи 1/53'
+    assert page.inner_text('#itemCount')=='Вещи 1/69'
     edge_drag(page,27)
     assert 27 in state(page)['bath']['folded']
     reopen(page)
@@ -204,7 +228,7 @@ def test_open_drawer_stays(browser):
     furniture=state(page)['furniture']
     page.mouse.up();page.wait_for_timeout(450)
     assert furniture['drawer-top'] and not furniture.get('drawer-bottom'),furniture
-    assert page.inner_text('#itemCount')=='Вещи 1/53'
+    assert page.inner_text('#itemCount')=='Вещи 1/69'
 
 def test_phone_taps(browser):
     page=open_bath(fresh(browser,(360,740),True))

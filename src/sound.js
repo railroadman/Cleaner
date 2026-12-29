@@ -14,11 +14,11 @@ for(const [made,groups] of Object.entries({
 }))for(const group of groups.split(' '))for(const end of ['','-leaf','-star'])stuff['s-'+group+end]=made
 // And for the bathroom, where every thing is its own kind.
 for(const [made,kinds] of Object.entries({
-  plastic:'shampoo balm gel foam boat brush-blue brush-pink paste comb clip detergent softener roll-brush paddle curlers face-scrub',
-  glass:'mask scrub soap-pump rinse cream serum face',
-  paper:'powder refill bar-a bar-b tissue wrapper empty-tube',
-  rubber:'duck whale',wood:'hairbrush',
-  cloth:'pads loofah bands hand-towel towel-cream towel-peach towel-blue cloth-white cloth-pink cloth-mint robe stripes slipper-a slipper-b rug sock-a sock-b tee pyjama pad'
+  plastic:'shampoo balm gel foam boat brush-blue brush-pink paste comb clip detergent softener roll-brush paddle curlers face-scrub frog deodorant hairdryer',
+  glass:'mask scrub soap-pump rinse cream serum face perfume',
+  paper:'powder refill bar-a bar-b tissue wrapper empty-tube bombs rolls cardboard',
+  rubber:'duck whale',wood:'hairbrush backbrush pumice',
+  cloth:'pads loofah bands hand-towel towel-cream towel-peach towel-blue cloth-white cloth-pink cloth-mint robe stripes slipper-a slipper-b rug sock-a sock-b tee pyjama pad jeans shirt dress shorts sweater apron headband'
 }))for(const kind of kinds.split(' '))stuff['b-'+kind]=made
 
 export class RoomSound{

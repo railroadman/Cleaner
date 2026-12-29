@@ -1,9 +1,10 @@
-// What happens in the bathroom: six cleaning jobs, the water, the rug, the towels and the lids.
+// What happens in the bathroom: seven jobs, the water, the rug, the towels and the lids.
 import * as T from 'three'
 import {group,box,cyl,ball,ring,plane,texture,add,PI} from './models.js'
 import {mat} from './real.js'
 import {tween,stop} from './motion.js'
 import {sheet,specks,rubbable} from './bathRub.js'
+import {createWash} from './bathWash.js'
 
 // The inside of the tub as radius and height, the same curve as its porcelain.
 const INNER=[[.01,.534],[.535,.534],[.71,.63],[.828,.955],[.888,1.44],[.928,1.542]]
@@ -103,7 +104,7 @@ export function createBathWork(ctx,surfaces,anchors,spots){
   const stopper=cyl(plug,brassy,.2,-.66,0,.09,.06,.09,16)
   ring(plug,brassy,0,.07,0,.055,.015)
 
-  // Six jobs.
+  // Six cleaning jobs and the wash.
   const sparks=list=>list.map(at=>group(scene,...at))
   const make=(name,tool,rub,points,more={})=>{
     const job={name,group:name,tool,own:true,done:false,said:name,p:rub?.p,sparks:sparks(points),sweep(){},blocked:()=>null,
@@ -184,6 +185,7 @@ export function createBathWork(ctx,surfaces,anchors,spots){
   const floorRub=rubbable(scene,puddles,{radius:.45,speed:2.8})
   const floor=make('Высушить пол',1,floorRub,anchors.puddles.map(([px,pz])=>[px,.2,pz]))
   for(const job of jobs)job.aim?.()
+  const wash=createWash(ctx,make)
 
   // The rug: crumpled over a puddle, rolled up on the dry side, then laid out again.
   const rug=thing(34)
@@ -240,7 +242,8 @@ export function createBathWork(ctx,surfaces,anchors,spots){
 
   // Taps and the plug are worked by the bare hand.
   const hits=[['plug',anchors.plug[0]+.05,anchors.plug[1]-.2,anchors.plug[2],.45,.75,.4],
-    ['tapBath',tx,1.95,tz+.1,.75,.85,.55],['tapSink',sx,2.15,sz+.1,.8,.5,.55]].map(([name,px,py,pz,w,h,d])=>{
+    ['tapBath',tx,1.95,tz+.1,.75,.85,.55],['tapSink',sx,2.15,sz+.1,.8,.5,.55],
+    ['washer',2.5,.82,-3.02,1.1,1.1,.2],['basket',4.3,.75,-3.7,1.15,1.5,1.15]].map(([name,px,py,pz,w,h,d])=>{
     const mesh=box(scene,new T.MeshBasicMaterial({visible:false}),px,py,pz,w,h,d)
     mesh.castShadow=mesh.receiveShadow=false
     mesh.userData.control=name
@@ -274,6 +277,7 @@ export function createBathWork(ctx,surfaces,anchors,spots){
   let heard=0
   // `ui` carries what only the game can do: draw, sound, say, refuse, finish a job and save.
   const controls={
+    ...wash.controls,
     plug(ui){
       if(draining)return
       const wet=items.filter(it=>!it.done&&it.place==='water')
@@ -330,7 +334,7 @@ export function createBathWork(ctx,surfaces,anchors,spots){
     },
     jobAt:(ray,tool)=>inWork().find(job=>(tool===undefined||job.tool===tool)&&job.near(ray))||null,
     control(ray){
-      const hit=ray.intersectObjects(hits,false)[0]
+      const hit=ray.intersectObjects(hits,false).find(h=>h.object.userData.control!=='basket'||wash.ready())
       return hit?{name:hit.object.userData.control,press:controls[hit.object.userData.control]}:null
     },
     // Where a thing may be put down for a while: the bench or the top of the vanity.
@@ -346,7 +350,7 @@ export function createBathWork(ctx,surfaces,anchors,spots){
     drawers:()=>props.filter(prop=>prop.kind?.startsWith('drawer-')),
     rug,rollRug,guide,fold,folding,edges,
     level:()=>level,
-    pause(){halt()},
+    pause(){halt();wash.pause()},
     save:()=>({water:level,folded:towels.filter(it=>!it.unfolded).map(it=>it.id),
       tub:tubJob.save(),mirror:jobs[2].save(),sink:jobs[3].save(),taps:jobs[4].save(),floor:floor.save()}),
     load(data){
@@ -368,7 +372,7 @@ export function createBathWork(ctx,surfaces,anchors,spots){
         drawers:Object.fromEntries(props.filter(p=>p.kind?.startsWith('drawer-')).map(p=>[p.slot.key,at(p.front,0)])),
         edges:Object.fromEntries(towels.filter(it=>it.unfolded&&!it.done).map(it=>[it.id,edges(it).map(project)])),
         rests:anchors.rests.map(([x0,x1,z0,z1,y])=>project(new T.Vector3((x0+x1)/2,y,(z0+z1)/2))),
-        jobs:Object.fromEntries(jobs.slice(1).map((job,i)=>[['tub','mirror','sink','taps','floor'][i],job.done?[]:job.spots().map(project)]))
+        jobs:Object.fromEntries(jobs.slice(1,6).map((job,i)=>[['tub','mirror','sink','taps','floor'][i],job.done?[]:job.spots().map(project)]))
       }
     }
   }
