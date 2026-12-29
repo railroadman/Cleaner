@@ -13,23 +13,23 @@ def check(page):
     page.wait_for_selector('#locator')
     first=state(page)
     assert first['found']==0 and first['timer']['searches']==1
-    assert 30000<=first['timer']['ms']<31000
-    assert '00:30' in page.inner_text('#penalty')
+    assert 10000<=first['timer']['ms']<11000
+    assert '00:10' in page.inner_text('#penalty')
     page.select_option('#limit','3')
     page.click('#findItem')
     assert state(page)['found']==1
     assert state(page)['timer']['searches']==2
-    assert 60000<=state(page)['timer']['ms']<65000
-    for _ in range(4):
+    assert 20000<=state(page)['timer']['ms']<25000
+    for _ in range(16):
         page.click('#findItem')
     page.wait_for_selector('#timer.over')
-    assert state(page)['timer']['searches']==6
+    assert state(page)['timer']['searches']==18
     page.reload()
     page.locator("#house").click()
     page.locator("#living").click()
     page.wait_for_selector('#locator')
     assert '03:00' in page.inner_text('#penalty')
-    assert state(page)['found']==5
+    assert state(page)['found']==17
     page.add_init_script("""(()=>{
       if (sessionStorage.caseLoaded) return
       sessionStorage.caseLoaded='yes'
@@ -72,12 +72,12 @@ def check(page):
     page.locator('.tool').nth(1).click()
     page.mouse.click(520,532)
     page.wait_for_selector('dialog[open]')
-    assert 'Штраф +00:30' in page.inner_text('dialog')
+    assert 'Штраф +00:10' in page.inner_text('dialog')
     assert state(page)['timer']['searches']==1
     print('Search, countdown, penalty persistence, last hidden toy, result breakdown passed.')
 
 if __name__=='__main__':
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader"])
-        check(browser.new_page(viewport={'width':1360,'height':852}))
+        check(browser.new_page(locale='ru-RU',viewport={'width':1360,'height':852}))
         browser.close()

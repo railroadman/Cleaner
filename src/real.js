@@ -1,5 +1,6 @@
 // Kitchen materials: painted canvas maps and soft reflections instead of flat toy colours.
 import * as T from 'three'
+import {tr} from './i18n.js'
 import {texture,plane,PI} from './models.js'
 
 let seed=7
@@ -130,7 +131,7 @@ export function plate(p,text,x,y,z,w){
     c.fillStyle=g;c.beginPath();c.roundRect(2,14,508,100,10);c.fill()
     c.strokeStyle='#4a361b';c.lineWidth=4;c.beginPath();c.roundRect(12,24,488,80,6);c.stroke()
     c.fillStyle='#33230f';c.font='600 56px Georgia, serif';c.textAlign='center';c.textBaseline='middle'
-    c.fillText(text,256,66,440)
+    c.fillText(tr(text),256,66,440)
   })
   const sign=plane(p,map,x,y,z,w,w/4)
   sign.userData.text=text
@@ -145,8 +146,8 @@ export function paperLabel(p,title,r,y,h,sub=''){
       c.strokeStyle='#6b4b2b';c.lineWidth=5;c.strokeRect(16,16,w-32,H-32)
       c.lineWidth=2;c.strokeRect(28,28,w-56,H-56)
       c.fillStyle='#3d2a18';c.textAlign='center';c.textBaseline='middle'
-      c.font='600 82px Georgia, serif';c.fillText(title,256,sub?108:128,420)
-      if(sub){c.font='italic 40px Georgia, serif';c.fillText(sub,256,188,420)}
+      c.font='600 82px Georgia, serif';c.fillText(tr(title),256,sub?108:128,420)
+      if(sub){c.font='italic 40px Georgia, serif';c.fillText(tr(sub),256,188,420)}
     })
     return mat('#ffffff',.8,0,{map})
   })

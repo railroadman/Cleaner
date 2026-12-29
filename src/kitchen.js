@@ -1,17 +1,21 @@
 import * as T from 'three'
+import {tr} from './i18n.js'
 import {group,box,cyl,ball,ring,shadow,plane,texture,types,PI,add} from './models.js'
 import {kitchenModel} from './food.js'
+import {createDishes,GLASSES} from './dishes.js'
 import {mat,wood,painted,stone,linen,speckle,plate,steel as brushed} from './real.js'
 
 const repeat=(n,title)=>Array(n).fill(title)
 // Each row defines one shelf, its contents and the picking dimensions.
+// What is kept in the fridge is never left lying on the floor.
+export const isFood=key=>key==='fridge'
 export const kitchenGroups=[
   ['cups','Чашки',repeat(5,'Чашка'),.29,.19],
   ['plates','Сушилка',repeat(6,'Тарелка'),.36,.07],
   ['clean','Для мытья',[...repeat(3,'Тряпка'),...repeat(3,'Губка')],.29,.095],
   ['cutlery','Приборы',[...repeat(3,'Вилка'),...repeat(3,'Ложка')],.39,.06],
   ['knives','Магнит для ножей',['Нож для хлеба','Кухонный нож','Нож для овощей'],.4,.06],
-  ['pots','Кастрюли',['Кастрюля с борщом','Кастрюля с супом','Кастрюля с рагу'],.41,.21],
+  ['pots','Кастрюли',repeat(3,'Кастрюля'),.41,.21],
   ['fridge','Холодильник',['Молоко','Сыр','Яйца','Курица','Творог','Пельмени','Рыба','Сэндвич с ветчиной','Сэндвич с сыром',
     'Отбивные','Котлеты','Колбаса','Сосиски','Сметана','Сливочное масло','Йогурт','Кефир','Сок','Торт','Салат','Ветчина','Креветки','Пицца','Зелень'],.3,.19],
   ['jars','Банки',['Варенье','Огурцы','Мёд','Томаты'],.23,.23],
@@ -19,8 +23,14 @@ export const kitchenGroups=[
   ['veg','Овощи',['Морковь','Огурец','Брокколи','Баклажан','Помидор','Перец'],.31,.18],
   ['pans','Сковородки',['Чугунная сковорода','Сковорода-гриль','Блинная сковорода','Вок','Медный сотейник','Сковорода для яиц','Сковорода для паэльи'],.439,.094],
   ['spices','Специи',['Паприка','Карри','Орегано','Корица','Чили'],.17,.21],
-  ['grains','Крупы',['Рис','Гречка','Овсянка','Пшено'],.22,.3]
+  ['grains','Крупы',['Рис','Гречка','Овсянка','Пшено'],.22,.3],
+  ['boards','Разделочные доски',['Прямоугольная доска','Круглая доска','Овальная доска','Узкая доска','Квадратная доска'],.4,.03]
 ]
+// Packed steaks came later: they are listed last, as saved games count the things in order.
+const steaks=['fridge','Холодильник',['Стейк рибай','Стейк стриплойн','Филе-миньон'],.34,.05,24]
+// Burgers came later still.
+const burgers=['fridge','Холодильник',['Гамбургер','Чизбургер'],.2,.12,27]
+const things=[...kitchenGroups,steaks,burgers]
 // Which foods stand on each fridge shelf, from the top: four behind, four in front.
 const fridgeShelves=[[0,16,17,18,13,14,15,4],[19,11,20,22,1,7,8,12],[3,6,5,23,2,9,10,21]]
 const spots=[[-2.4,-1.59],[2.29,-1.75],[4.55,-.05],[-2.19,3.39],[.55,3.3]]
@@ -84,10 +94,12 @@ function fridge({scene,zone,slots,lighting,doors}){
     box(p,body,s*1.024,2.056,0,.211,3.906,1.371,.091)
     box(p,body,0,2.055+s*1.866,0,2.249,.345,1.425,.137)
   }
-  for(const y of [.384,1.563,2.742]){
+  box(p,mat('#cfe3e8',.08,.2,{transparent:true,opacity:.6}),0,.85,.2,1.899,.035,.929,.008)
+  box(p,steel,0,.855,.666,1.9,.045,.04,.012)
+  for(const y of [.383,1.235,2.085,2.935]){
     box(p,inner,0,y,.202,1.899,.109,.929,.047)
     box(p,steel,0,y+.03,.666,1.90,.084,.066,.03)
-    box(p,inner,0,y+.92,-.221,.554,.068,.062,.026)
+    box(p,inner,0,y+.68,-.221,.554,.068,.062,.026)
   }
   const door=group(p,1.075,2.068,.754)
   box(door,body,-1.074,0,0,2.15,3.841,.159,.076)
@@ -96,9 +108,9 @@ function fridge({scene,zone,slots,lighting,doors}){
   box(door,brass,-1.074,.963,.144,1.988,.026,.012)
   const note=texture(256,320,c=>{
     c.fillStyle='#f4ecd8';c.fillRect(0,0,256,320)
-    c.fillStyle='#4a3320';c.font='600 38px Georgia, serif';c.fillText('Купить',62,54)
+    c.fillStyle='#4a3320';c.font='600 38px Georgia, serif';c.fillText(tr('Купить'),62,54,180)
     c.font='italic 30px Georgia, serif'
-    ;['молоко','яйца','сыр','лимоны'].forEach((text,i)=>c.fillText('– '+text,40,116+i*52))
+    ;['молоко','яйца','сыр','лимоны'].forEach((text,i)=>c.fillText('– '+tr(text),40,116+i*52,190))
   })
   plane(door,note,-.56,1.45,.146,.46,.58,true).rotation.z=-.05
   cyl(door,brass,-.56,1.72,.162,.045,.03).rotation.x=PI/2
@@ -118,6 +130,15 @@ function knifeRack({scene,zone,slots}){
   }
   zone(rack,'knives',0,0,.254,1.792,1.302,.337)
   slots.at(-1).tag=plate(rack,'Ножи',0,-.695,.232,.9)
+}
+// A shelf on the worktop under the knives: the boards stand on it against the wall.
+function boardShelf({scene,zone,slots}){
+  const rack=group(scene,-5.06,1.52,3.3)
+  rack.rotation.y=PI/2
+  box(rack,oak,0,-.03,.02,1.86,.06,.3,.012)
+  box(rack,timber,0,.02,.17,1.86,.05,.025,.008)
+  zone(rack,'boards',0,.34,.12,1.86,.68,.3)
+  slots.at(-1).tag=plate(rack,'Доски',0,-.03,.19,.8)
 }
 function topShelf(p){
   box(p,oak,-3.2,.34,-.22,.5,.68,.05,.02).rotation.x=-.13
@@ -282,20 +303,83 @@ function counters({scene,zone,slots,props}){
   for(let j=-3;j<=3;j++)
     ring(side,steel,mid+j*.219,1.584,.038,.385,.025).rotation.y=PI/2
   bay(side,'plates',mid,1.908,.634,1.617,.823,.92)
-  for(const [key,x] of [['fruit',-3.204],['veg',2.353]]){
-    box(side,timber,x,1.515,0,1.71,.101,1.261,.024)
+  drawers(scene,zone,slots,props)
+  cleanTray(side)
+  for(const places of Object.values(GLASSES))glasses(scene,places)
+  return {tub:dishTub(side,zone,slots)}
+}
+// Two pull-out drawers side by side at the bottom of the fridge: white slatted baskets
+// with a clear front. Built here, not with the fridge: saved games count the shelves in this order.
+function drawers(scene,zone,slots,props){
+  const p=group(scene,4.02,0,-3.55)
+  const white=mat('#f4f6f4',.35),clear=mat('#d8eef4',.08,.1,{transparent:true,opacity:.24,depthWrite:false})
+  for(const [key,x] of [['fruit',-.475],['veg',.475]]){
+    const drawer=group(p,x,0,0)
+    box(drawer,white,0,.458,.2,.9,.04,.8,.012)
     for(const s of [-1,1]){
-      box(side,timber,x+.814*s,1.702,0,.091,.414,1.239,.026)
-      for(const y of [1.609,1.806])box(side,oak,x,y,.609*s,1.706,.152,.081,.024)
+      for(const y of [.6,.72])box(drawer,white,.435*s,y,.2,.03,.035,.8,.008)
+      for(let k=0;k<7;k++)box(drawer,white,.435*s,.59,-.17+k*.123,.025,.26,.035,.008)
     }
-    bay(side,key,x,2.037,.663,1.775,.79,.955)
+    for(const y of [.6,.72])box(drawer,white,0,y,-.185,.9,.035,.03,.008)
+    for(let k=0;k<8;k++)box(drawer,white,-.39+k*.111,.59,-.185,.035,.26,.025,.008)
+    const front=box(drawer,clear,0,.62,.6,.92,.34,.03,.012)
+    front.castShadow=false
+    box(drawer,white,0,.478,.6,.92,.07,.05,.015)
+    box(drawer,steel,0,.77,.615,.5,.035,.045,.015)
+    zone(drawer,key,0,.77,.8,.9,.66,.5)
+    const slot=slots.at(-1),name=kitchenGroups.find(row=>row[0]===key)[1]
+    // Behind the shut door.
+    slot.glow.position.z=-.16
+    // A line is hit from far around it and would take the taps meant for the other drawer.
+    slot.glow.children[0].raycast=()=>{}
+    slot.tag=plate(drawer,name,0,.49,.632,.5)
+    props.push({kind:key+'Drawer',inFridge:true,p:drawer,front,slot,open:false,progress:0,
+      said:['Ящик «'+name+'» задвинут','Ящик «'+name+'» выдвинут'],
+      move:f=>{drawer.position.z=.62*f}})
   }
+}
+// A wide tray for the washed dishes, where the vegetables used to stand.
+function cleanTray(side){
+  const p=group(side,3.36,1.46,0),white=mat('#e8efe9',.3,.2)
+  box(p,white,0,.02,0,1.75,.04,1.1,.012)
+  for(const s of [-1,1]){
+    box(p,white,s*.855,.07,0,.04,.12,1.1,.012)
+    box(p,white,0,.07,s*.53,1.75,.12,.04,.012)
+  }
+  plate(p,'Чистая посуда',-.2,.07,.575,.8)
+}
+// Clear glasses in which knives, forks and spoons stand, each kind with a coloured rim.
+function glasses(scene,places){
+  const glass=mat('#9fd0e6',.06,.1,{transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide})
+  places.forEach(({x,z},i)=>{
+    const p=group(scene,x,1.46,z)
+    turn(p,[[0,.04],[.082,.04],[.108,.24],[.1,.24],[.076,.058],[0,.058]],glass).castShadow=false
+    const rim=mat(['#c2554a','#3f6f9c','#5a8a4e'][i],.3)
+    ring(p,rim,0,.24,0,.106,.016).rotation.x=PI/2
+    ring(p,rim,0,.05,0,.084,.012).rotation.x=PI/2
+    p.traverse(o=>{o.raycast=()=>{}})
+  })
+}
+// An open tub for the dirty dishes, between the sink and the clean tray.
+function dishTub(side,zone,slots){
+  const p=group(side,1.93,1.46,0),white=mat('#d8d3c6',.3,.2)
+  box(p,white,0,.02,0,.9,.04,1.1,.012)
+  for(const s of [-1,1]){
+    box(p,white,s*.43,.11,0,.04,.22,1.1,.012)
+    box(p,white,0,.11,s*.53,.9,.22,.04,.012)
+  }
+  zone(side,'tub',1.93,1.85,0,.9,.8,1.1)
+  // Not one of the shelves: saved games count those by number.
+  const tub=slots.pop()
+  tub.glow.position.z=.58
+  tub.tag=plate(tub.p,'Грязная посуда',0,-.28,.575,.86)
+  return tub
 }
 
 // The front row stays reachable even when every correct item is already behind it.
 const shelfKeys=['cups','grains','spices','jars']
 export function mixShelves(items,slots){
-  const pool=items.filter(it=>!it.done&&it.place==='floor'&&(
+  const pool=items.filter(it=>!it.done&&['floor','table','counter'].includes(it.place)&&(
     shelfKeys.includes(it.dest)||
     it.dest==='fruit'&&it.i!==4||
     it.dest==='veg'&&[2,4,5].includes(it.i)||
@@ -332,17 +416,22 @@ export function shelve(it){
   }
   switch(dest){
     case 'fridge':{
+      // The steaks lie on their own glass shelf, over the drawers, with the burgers between them.
+      // The shelf above hides its back, so all five stand in front.
+      if(i>=27)return seat((i-27.5)*.74,-1.165,-.36,.68)
+      if(i>=24)return seat((i-25)*.74,-1.165,-.36,.58)
       const shelf=fridgeShelves.findIndex(row=>row.includes(i)),n=fridgeShelves[shelf].indexOf(i)
-      return seat((n%4-1.5)*.455,.756-shelf*1.179,n<4?-.74:-.33,.74)
+      return seat((n%4-1.5)*.455,.95-shelf*.85,n<4?-.74:-.33,.74)
     }
     case 'pots':return seat((i-1)*.57-.102,-.475,-.266,.765,0,.61)
     case 'cutlery':return seat((i-2.5)*.298,-.165,-.131,.89,0,-PI/2)
     case 'knives':return seat((i-1)*.46,0,-.08,1.22,PI/2,PI/2)
+    case 'boards':return seat([-.719,-.3,.094,.394,.72][i],-.085,-.12,.85,PI/2,PI/2)
     case 'clean':return seat((i%3-1)*.55,i<3?-.538:-.015,-.331,.892)
     case 'plates':return seat((i-2.5)*.219+.055,.021,-.596,1.154,0,0,PI/2)
     case 'fruit':case 'veg':{
       const long=dest==='veg'?[0,1,3].includes(i):i===4
-      return seat((i%3-1)*.514,-.459,i<3?-.415:-.927,long?.67:.82,0,long?PI/2:.28)
+      return seat((i%3-1)*.27,-.29,i<3?-.42:-.77,long?.46:.5,0,long?PI/2:.28)
     }
     case 'pans':{
       const {depth,width}=it.visual.userData
@@ -365,22 +454,27 @@ function scatter(scene,items){
   function take(list){
     return list.splice(Math.floor(Math.random()*list.length),1)[0]
   }
-  const places=[[-1.207,1.467,-3.541],[-.299,1.467,-3.636],[1.967,1.467,-3.569],
-    [1.15,1.467,-3.317]]
-  const count=kitchenGroups.reduce((n,row)=>n+row[2].length,0)
+  const count=things.reduce((n,row)=>n+row[2].length,0)
+  const food=things.reduce((n,row)=>n+(isFood(row[0])?row[2].length:0),0)
+  // Food goes on the worktop and the table. The floor holds only so many things,
+  // so a few of the others join it up there.
+  const floor=Math.min(57,count-food)
+  const high=[-1.45,-.9,-.35,.35,.95,1.45,1.95,2.45].map(x=>[x,1.467,x===.35?-3.68:-3.55])
   // The last places are on the dining table, filled in by layTable.
-  const onTop=24
-  while(places.length<count-onTop){
+  while(high.length<count-floor)high.push([table.x,tableTop.y+.008,table.z])
+  const low=[]
+  while(low.length<floor){
     let [x,,z]=take(points)
     x+=(Math.random()-.5)*.092
     z+=(Math.random()-.5)*.082
-    places.push([x,kitchenFloor(x,z)+.008,z])
+    low.push([x,kitchenFloor(x,z)+.008,z])
   }
-  for(let n=0;n<onTop;n++)places.push([table.x,tableTop.y+.008,table.z])
-  for(const [dest,name,names,r,height] of kitchenGroups){
+  low.push(...high.splice(food))
+  for(const [dest,name,names,r,height,first=0] of things){
     types[dest]=[name,name]
-    names.forEach((title,i)=>{
-      const [x,y,z]=take(places)
+    names.forEach((title,k)=>{
+      const i=first+k
+      const [x,y,z]=take(isFood(dest)?high:low)
       const p=group(scene,x,y,z)
       const angle=p.rotation.y=Math.random()*PI*2
       const visual=group(p,0,0,0)
@@ -441,75 +535,217 @@ function dining(scene){
     box(chair,timber,0,1.33,.29,.72,.17,.07,.03)
   }
 }
-// Grime all over the boards. The mop rubs it away where it goes.
+// Grime lying over some rectangles of a surface. The mop or the cloth rubs it away where it goes;
+// `cells` are the spots that have to be rubbed, and a light runs over the whole once it is clean.
+function grime(scene,{parts,cells,px,cell,reach,speed,paint,light:tint='255,255,255'}){
+  const sheets=parts.map(({x0,x1,z0,z1,y},n)=>{
+    const map=texture(Math.round((x1-x0)*px),Math.round((z1-z0)*px),(c,w,h)=>paint(c,w,h,n))
+    const mesh=plane(scene,map,(x0+x1)/2,y,(z0+z1)/2,x1-x0,z1-z0,true)
+    mesh.rotation.x=-PI/2
+    mesh.renderOrder=1
+    mesh.raycast=()=>{}
+    return {x0,x1,z0,z1,mesh,map,ctx:map.image.getContext('2d')}
+  })
+  // What lies on the surface keeps the dirt under it: `under` lists those footprints as {x,z,r}.
+  function erase(x,z,radius,strength,under=[]){
+    for(const {x0,x1,z0,z1,map,ctx} of sheets){
+      if(x<x0-radius||x>x1+radius||z<z0-radius||z>z1+radius)continue
+      const u=(x-x0)*px,v=(z-z0)*px,size=radius*px
+      const brush=ctx.createRadialGradient(u,v,size*.4,u,v,size)
+      brush.addColorStop(0,'rgba(0,0,0,'+strength+')');brush.addColorStop(1,'rgba(0,0,0,0)')
+      ctx.save()
+      for(const o of under){
+        ctx.beginPath()
+        ctx.rect(0,0,ctx.canvas.width,ctx.canvas.height)
+        ctx.arc((o.x-x0)*px,(o.z-z0)*px,o.r*px,0,PI*2)
+        ctx.clip('evenodd')
+      }
+      ctx.globalCompositeOperation='destination-out'
+      ctx.fillStyle=brush;ctx.fillRect(u-size,v-size,size*2,size*2)
+      ctx.restore()
+      map.needsUpdate=true
+    }
+  }
+  const finish=(spot,under)=>{spot.v=1;erase(spot.x,spot.z,cell,1,under)}
+  const from=Math.min(...parts.map(p=>p.x0+p.z0)),to=Math.max(...parts.map(p=>p.x1+p.z1)),half=1.1
+  return {done:false,level:parts[0].y,
+    // Holds the mop at a spot for a moment; false when there is nothing left to wipe there.
+    rub(x,z,amount,under=[]){
+      let touched=false
+      for(const spot of cells){
+        const d=Math.hypot(spot.x-x,spot.z-z)
+        if(spot.v>=1||d>reach||under.some(o=>Math.hypot(spot.x-o.x,spot.z-o.z)<o.r))continue
+        touched=true
+        spot.v+=amount*speed*Math.min(1,1.4-d/reach)
+        if(spot.v>=1)finish(spot,under)
+      }
+      if(touched)erase(x,z,reach,Math.min(1,amount*speed),under)
+      return touched
+    },
+    share:()=>cells.filter(spot=>spot.v>=1).length/cells.length,
+    save:()=>cells.map(spot=>spot.v>=1?1:0).join(''),
+    load(bits){
+      cells.forEach((spot,i)=>{if(bits?.[i]==='1')finish(spot)})
+    },
+    // A band of light crosses the surface from one corner to the other; `t` runs from 0 to 1.
+    sweep(t){
+      const at=from-half+(to-from+half*2)*t
+      for(const {x0,z0,mesh,map,ctx} of sheets){
+        const {width,height}=ctx.canvas
+        const middle=(at-x0-z0)*px/2,size=half*px/2
+        const light=ctx.createLinearGradient(middle-size,middle-size,middle+size,middle+size)
+        light.addColorStop(0,'rgba('+tint+',0)')
+        light.addColorStop(.5,'rgba('+tint+',.9)')
+        light.addColorStop(1,'rgba('+tint+',0)')
+        ctx.clearRect(0,0,width,height)
+        ctx.fillStyle=light;ctx.fillRect(0,0,width,height)
+        map.needsUpdate=true
+        mesh.visible=t<1
+      }
+    },
+    wipe(){for(const {mesh} of sheets)mesh.visible=false}
+  }
+}
+// The same uneven dirt on every visit.
+function dice(seed){
+  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+}
+function smears(c,w,h,r,count){
+  for(let i=0;i<count;i++){
+    const x=r()*w,y=r()*h,size=5+r()*26
+    const smear=c.createRadialGradient(x,y,1,x,y,size)
+    smear.addColorStop(0,['#3d2a1855','#6b4e2e4a','#2f2a2240'][i%3]);smear.addColorStop(1,'#3d2a1800')
+    c.fillStyle=smear;c.fillRect(x-size,y-size,size*2,size*2)
+  }
+}
+// Crumbs of dirt, round and uneven.
+function specks(c,w,h,r,count){
+  for(let i=0;i<count;i++){
+    c.fillStyle=['#3a281588','#59432866','#c9b28a55'][i%3]
+    c.beginPath();c.arc(r()*w,r()*h,.6+r()*r()*2.6,0,PI*2);c.fill()
+  }
+}
+const sparkPoints=(scene,y,points)=>points.map(([x,z])=>group(scene,x,y,z))
+// Grime all over the boards.
 export function floorGrime(scene){
-  const X=5.3,Z=4.4,PX=50,CELL=.44,REACH=.6
-  const map=texture(X*2*PX,Z*2*PX,(c,w,h)=>{
+  const X=5.3,Z=4.4,CELL=.44,y=.006
+  const cells=[]
+  // Only boards that can be seen: not under the cabinets or the rug.
+  for(let x=-3.5;x<5.1;x+=CELL)for(let z=-2.5;z<4.2;z+=CELL)
+    if(!(Math.abs(x)<2.11&&Math.abs(z-.38)<1.02))cells.push({x,z,v:0})
+  const job=grime(scene,{parts:[{x0:-X,x1:X,z0:-Z,z1:Z,y}],cells,px:50,cell:CELL,reach:.6,speed:4,paint(c,w,h){
     c.fillStyle='#5a42282e';c.fillRect(0,0,w,h)
-    let seed=17
-    const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-    for(let i=0;i<750;i++){
-      const x=r()*w,y=r()*h,size=5+r()*26
-      const smear=c.createRadialGradient(x,y,1,x,y,size)
-      smear.addColorStop(0,['#3d2a1855','#6b4e2e4a','#2f2a2240'][i%3]);smear.addColorStop(1,'#3d2a1800')
-      c.fillStyle=smear;c.fillRect(x-size,y-size,size*2,size*2)
-    }
-    // Crumbs of dirt, round and uneven.
-    for(let i=0;i<900;i++){
-      c.fillStyle=['#3a281588','#59432866','#c9b28a55'][i%3]
-      c.beginPath();c.arc(r()*w,r()*h,.6+r()*r()*2.6,0,PI*2);c.fill()
-    }
+    const r=dice(17)
+    smears(c,w,h,r,750)
+    specks(c,w,h,r,900)
     // A few muddy footprints.
     c.fillStyle='#4a331d66'
     for(let i=0;i<22;i++){
       c.save();c.translate(r()*w,r()*h);c.rotate(r()*PI*2)
       c.beginPath();c.ellipse(0,0,8,15,0,0,PI*2);c.ellipse(1,24,6,7,0,0,PI*2);c.fill();c.restore()
     }
-  })
-  const mesh=plane(scene,map,0,.006,0,X*2,Z*2,true)
-  mesh.rotation.x=-PI/2
-  mesh.renderOrder=1
-  const ctx=map.image.getContext('2d')
-  const cells=[]
-  // Only boards that can be seen: not under the cabinets or the rug.
-  for(let x=-3.5;x<5.1;x+=CELL)for(let z=-2.5;z<4.2;z+=CELL)
-    if(!(Math.abs(x)<2.11&&Math.abs(z-.38)<1.02))cells.push({x,z,v:0})
-  function erase(x,z,radius,strength){
-    const px=(x+X)*PX,py=(z+Z)*PX,size=radius*PX
-    const brush=ctx.createRadialGradient(px,py,size*.4,px,py,size)
-    brush.addColorStop(0,'rgba(0,0,0,'+strength+')');brush.addColorStop(1,'rgba(0,0,0,0)')
-    ctx.globalCompositeOperation='destination-out'
-    ctx.fillStyle=brush;ctx.fillRect(px-size,py-size,size*2,size*2)
-    ctx.globalCompositeOperation='source-over'
-    map.needsUpdate=true
+  }})
+  return Object.assign(job,{p:group(scene,0,y,0),tool:1,name:'Пол',said:'Пол вымыт',enough:.93,sound:'mop',
+    sparks:sparkPoints(scene,y,[[-2.6,-1.6],[2.6,-1.4],[-.2,2.6],[4.2,.4],[-2.8,2.8],[1.4,3.6]])})
+}
+// The worktops: behind the things, round the sink and at the end under the knives.
+const WORKTOPS=[
+  [-1.69,2.81,-4.22,-2.8],[-4.88,-3.78,2.37,4.15],[-3.96,-3.78,-4.22,2.37],
+  [-5.22,-4.99,-1.38,2.37],[-4.88,-4.06,-1.38,-1.15],[-4.88,-4.06,.29,.5]
+].map(([x0,x1,z0,z1])=>({x0,x1,z0,z1,y:1.463}))
+// What the cloth shows while it is in hand: a red ring round each thing that stands on dirt,
+// and warm patches on the spots still left.
+function wipeMarks(scene,y,size){
+  const rings=[],patches=[]
+  const red=new T.MeshBasicMaterial({color:'#d2382c',transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide})
+  const circle=new T.RingGeometry(1,1.12,40)
+  const warm=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(64,64,c=>{
+    const glow=c.createRadialGradient(32,32,2,32,32,32)
+    glow.addColorStop(0,'#ff8a1f');glow.addColorStop(1,'#ff8a1f00')
+    c.fillStyle=glow;c.fillRect(0,0,64,64)
+  })})
+  function ringMesh(){
+    const m=add(scene,new T.Mesh(circle,red))
+    m.rotation.x=-PI/2
+    m.renderOrder=3
+    m.raycast=()=>{}
+    return m
   }
-  const finish=cell=>{cell.v=1;erase(cell.x,cell.z,CELL,1)}
-  return {p:mesh,tool:1,name:'Пол',done:false,
-    // Holds the mop at a spot for a moment; false when there is nothing left to wipe there.
-    rub(x,z,amount){
-      let touched=false
-      for(const cell of cells){
-        const d=Math.hypot(cell.x-x,cell.z-z)
-        if(cell.v>=1||d>REACH)continue
-        touched=true
-        cell.v+=amount*4*Math.min(1,1.4-d/REACH)
-        if(cell.v>=1)finish(cell)
-      }
-      if(touched)erase(x,z,REACH,Math.min(1,amount*4))
-      return touched
-    },
-    share:()=>cells.filter(cell=>cell.v>=1).length/cells.length,
-    save:()=>cells.map(cell=>cell.v>=1?1:0).join(''),
-    load(bits){
-      cells.forEach((cell,i)=>{if(bits?.[i]==='1')finish(cell)})
-    },
-    wipe(){mesh.visible=false}
+  function patchMesh(){
+    const m=plane(scene,null,0,y+.006,0,size,size)
+    m.material=warm
+    m.rotation.x=-PI/2
+    m.renderOrder=2
+    m.raycast=()=>{}
+    return m
+  }
+  // Meshes are made as they are needed, and kept for the next frame.
+  function lay(pool,list,make,set){
+    while(pool.length<list.length)pool.push(make())
+    pool.forEach((m,i)=>{
+      m.visible=i<list.length
+      if(m.visible)set(m,list[i])
+    })
+  }
+  return (blocking,left,now)=>{
+    warm.opacity=.35+.3*Math.sin(now/300)
+    lay(rings,blocking,ringMesh,(m,o)=>{m.position.set(o.x,y+.012,o.z);m.scale.set(o.r,o.r,1)})
+    lay(patches,left,patchMesh,(m,spot)=>{m.position.x=spot.x;m.position.z=spot.z})
+    return {rings:blocking.length,patches:left.length}
   }
 }
+function counterGrime(scene){
+  const CELL=.22,y=WORKTOPS[0].y,cells=[]
+  for(const {x0,x1,z0,z1} of WORKTOPS){
+    const across=Math.max(1,Math.round((x1-x0)/CELL)),along=Math.max(1,Math.round((z1-z0)/CELL))
+    for(let i=0;i<across;i++)for(let j=0;j<along;j++)
+      cells.push({x:x0+(x1-x0)*(i+.5)/across,z:z0+(z1-z0)*(j+.5)/along,v:0})
+  }
+  const job=grime(scene,{parts:WORKTOPS,cells,px:100,cell:CELL,reach:.34,speed:1.6,light:'255,188,50',paint(c,w,h,n){
+    const r=dice(41+n),area=w*h/1e4
+    c.fillStyle='#6b4a2a45';c.fillRect(0,0,w,h)
+    smears(c,w,h,r,Math.ceil(area*14))
+    specks(c,w,h,r,Math.ceil(area*40))
+    // Rings left by mugs.
+    c.strokeStyle='#5b301488';c.lineWidth=3
+    for(let i=0;i<area;i++){
+      const a=r()*PI*2
+      c.beginPath();c.arc(r()*w,r()*h,11+r()*5,a,a+PI*(1.2+r()*.8));c.stroke()
+    }
+  }})
+  // The hint points at what is still dirty, starting from the middle of the long worktop.
+  const home={x:.56,z:-3.51},p=group(scene,home.x,y,home.z)
+  const far=spot=>Math.hypot(spot.x-home.x,spot.z-home.z)
+  function aim(){
+    const left=cells.filter(spot=>spot.v<1).sort((a,b)=>far(a)-far(b))[0]
+    if(left)p.position.set(left.x,y,left.z)
+  }
+  const {rub,load}=job
+  const marks=wipeMarks(scene,y,CELL*1.4)
+  const within=(spot,o)=>Math.hypot(spot.x-o.x,spot.z-o.z)<o.r
+  return Object.assign(job,{p,tool:2,name:'Стол',said:'Столешница вытерта',enough:.96,sound:'cloth',
+    sparks:sparkPoints(scene,y,[[-1.1,-3.5],[.7,-3.3],[2.3,-3.6],[-4.3,3.3],[-3.87,.4],[-3.87,-2.6]]),
+    rub(x,z,amount,under){
+      const touched=rub(x,z,amount,under)
+      if(touched)aim()
+      return touched
+    },
+    load(bits){load(bits);aim()},
+    // `things` lie on the worktop as {x,z,r}; null puts the marks away.
+    show(things,now){
+      const left=things?cells.filter(spot=>spot.v<1):[]
+      const blocking=things?things.filter(o=>left.some(spot=>within(spot,o))):[]
+      // The rest lights up once half is wiped.
+      const lit=things&&job.share()>=.5?left.filter(spot=>!things.some(o=>within(spot,o))):[]
+      return marks(blocking,lit,now)
+    }
+  })
+}
 export function buildKitchen(ctx){
-  const {scene,items,stain,lighting,props}=ctx
+  const {scene,items,jobs,stain,lighting,props}=ctx
   materials()
-  counters(ctx);fridge(ctx);stove(scene);knifeRack(ctx);dining(scene)
+  const {tub}=counters(ctx)
+  fridge(ctx);stove(scene);knifeRack(ctx);boardShelf(ctx);dining(scene)
   const lamp=group(scene,-4.831,4.097,3.331)
   const shade=new T.MeshStandardMaterial({color:'#e9dcc0',emissive:'#ff9129',emissiveIntensity:.28,roughness:.8,side:T.DoubleSide})
   box(lamp,brass,-.25,.337,0,.492,.04,.04,.018)
@@ -540,6 +776,7 @@ export function buildKitchen(ctx){
   box(rug,new T.MeshStandardMaterial({map:weave,roughness:.95}),0,.052,0,4.12,.004,1.95)
   for(const [x,z] of spots)stain(1,scene,x,.012,z,1.069,false,{steps:[1,1,1]})
   for(const [x,z] of crumbs)stain(3,scene,x,.066,z,.872)
-  stain(2,scene,.383,1.468,-3.267,.812)
+  jobs.push(counterGrime(scene))
   scatter(scene,items)
+  lighting.dishes=createDishes(scene,items,tub)
 }

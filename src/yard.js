@@ -3,12 +3,22 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {group,box,cyl,ball,add,paint,PI} from './models.js'
-import {createCottage} from './cottage.js'
+import {createCottage,bush,wood,darkWood} from './cottage.js'
 import {createGarageHouse} from './garageHouse.js'
+import {createStableHouse} from './stableHouse.js'
+import {createPoultryHouse} from './poultryHouse.js'
 
 const PITCH=.5
-// The garage stands right of the house; a narrow screen brings it forward onto the front lawn.
-const BESIDE={x:7.5,z:-1,s:.95},FRONT={x:3.4,z:4.6,s:.62}
+// The house is turned to show two sides; the garage stands apart and faces the street.
+const HOME={x:-4.1,z:-2.1,turn:-.77,scale:[.8,.83,.98]},GARAGE={x:3.45,z:-1.1,scale:[.88,.8,.75]}
+// The stable and the poultry house stand far behind; a narrow screen draws the pair closer.
+// `edge` is the room each needs beside its own middle, `lock` where its padlock hangs.
+const STABLE={x:-7.45,z:-11.3,s:.7,turn:.42,edge:3.4,lock:[0,1.35,1.95]}
+const POULTRY={x:8.5,z:-11.8,s:.64,turn:-.3,edge:3.4,lock:[0,1.15,1.9]}
+const POND={x:-7.9,z:2.05},BENCH={x:-8.4,z:-.6},SWING={x:8.4,z:.3}
+// The footpath from the front door, the paved drive from the garage, and where the fence lets them out.
+const PATH=[[-3.2,.7],[-2.5,1.7],[-1.7,2.8],[-1.35,3.8],[-1.55,5],[-1.45,6.5],[-1.44,8]],PATH_GAP=[-2.24,-.64]
+const DRIVE=[1.75,5.4],PILLARS=[1.2,6.4]
 let seed=7
 const rand=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(b-a)*seed/2147483647}
 const pick=list=>list[Math.floor(rand(0,list.length))]
@@ -138,7 +148,7 @@ function bough(tree,crown,centre,r,greens,count){
   }
 }
 const palettes=[
-  ['#2c5c3c','#468a40','#71b142','#b4da55'],['#1f4a40','#2f6b4c','#4c8f55','#84b864'],
+  ['#376f34','#569f3b','#83c443','#c2e45a'],['#1f4a40','#2f6b4c','#4c8f55','#84b864'],
   ['#b0507a','#dc7399','#f59dbc','#ffd0e0'],['#b4741a','#dd9c1c','#f8c42c','#ffe57a'],
   ['#8c3424','#bd4c28','#e5702d','#ffa443'],['#4d3282','#6d4aa8','#9168c6','#c3a2e8']
 ]
@@ -236,78 +246,165 @@ function fir(p,x,z,s){
 }
 
 function ground(p){
-  box(p,'#86c156',0,-.6,6,90,.8,38)
+  box(p,'#8ecb57',0,-.6,3,90,.8,44)
+  // The far meadow beyond the firs, paler for the distance.
+  box(p,'#9bd263',0,-.61,-31,90,.8,24)
   // Sunny and shady patches of lawn.
-  for(let i=0;i<70;i++)cyl(p,pick(['#92cc5c','#7cb850','#9ad361']),rand(-26,26),-.205+rand(0,.004),rand(-11,20),rand(.5,1.8),.012,undefined,14)
-  // Street, kerb, pavement.
-  box(p,'#d8d0bf',0,-.17,8.35,90,.08,.9)
-  box(p,'#f1ead9',0,-.15,8.83,90,.12,.12)
-  box(p,'#77787f',0,-.18,10.2,90,.05,2.6)
-  for(let x=-40;x<40;x+=2.2)box(p,'#f4e7b0',x,-.15,10.2,1.1,.02,.14)
-  box(p,'#d8d0bf',0,-.17,11.9,90,.08,.8)
-  // Stepping stones from the door to the gate.
-  const way=new T.CatmullRomCurve3([[1,0,2.9],[2,0,4.3],[1.4,0,6],[1.2,0,8]].map(v=>new T.Vector3(...v)))
-  for(let i=0;i<=13;i++){
-    const at=way.getPoint(i/13)
-    for(const side of [-.36,.36])
-      shape(p,pebble,pick(['#e3d6b8','#cfc1a2','#efe4c8']),at.x+side+rand(-.08,.08),-.19,at.z+rand(-.08,.08),.38,.09,.27).rotation.y=rand(0,3)
+  for(let i=0;i<70;i++)cyl(p,pick(['#94cf5d','#89c653']),rand(-26,26),-.205+rand(0,.004),rand(-17,20),rand(.5,1.8),.012,undefined,14)
+  // Tiled pavement, a kerb that drops where the drive meets the road, and the road.
+  box(p,'#dcd5c6',0,-.17,8.6,90,.08,1.5)
+  for(let x=-40;x<40;x+=.95)box(p,'#c2baaa',x,-.128,8.6,.035,.006,1.5)
+  box(p,'#c2baaa',0,-.128,8.6,90,.006,.035)
+  for(const [a,b] of [[-45,DRIVE[0]],[DRIVE[1],45]])box(p,'#eee8dc',(a+b)/2,-.15,9.42,b-a,.12,.14)
+  box(p,'#6e7178',0,-.18,17,90,.05,15)
+  for(let x=-40;x<40;x+=2.2)box(p,'#f4f4ee',x,-.15,10.75,1,.02,.12)
+  // The drive from the garage, laid with paving stones in staggered rows.
+  const [left,right]=DRIVE
+  box(p,'#b9af9c',(left+right)/2,-.15,4.55,right-left+.2,.05,9.6)
+  for(let row=0;row<18;row++)for(let x=left-row%2*.45;x<right;x+=.9){
+    const a=Math.max(x,left),b=Math.min(x+.9,right)
+    if(b-a>.1)box(p,pick(['#e3dbc9','#d8cfbb','#dfd6c3']),(a+b)/2,-.122,.02+row*.54,b-a-.06,.03,.48,.008)
+  }
+  // Round stepping stones from the door to the gate.
+  const way=new T.CatmullRomCurve3(PATH.map(([x,z])=>new T.Vector3(x,0,z))),steps=Math.round(way.getLength()/.6)
+  for(let i=0;i<=steps;i++){
+    const at=way.getPointAt(i/steps)
+    cyl(p,pick(['#ebe4d2','#ded6c2','#e6deca']),at.x+rand(-.05,.05),-.18,at.z,.34,.08,.37,14)
   }
 }
+// Stone pillars and a sliding gate of wooden slats in a steel frame, with its motor, keypad and beacon.
+function driveGate(p){
+  const [a,b]=PILLARS,steel='#3b4046',from=a+.36,to=b-.36,wide=to-from,middle=(from+to)/2
+  for(const x of PILLARS){
+    for(let i=0;i<7;i++)box(p,['#a8a29a','#8f8a84','#bbb4a8'][i%3],x,-.06+i*.28,7.6,.72,.26,.72,.05)
+    box(p,'#d8c3a0',x,1.84,7.6,.86,.14,.86,.04)
+  }
+  ball(p,'#a8a29a',a,2.02,7.6,.16)
+  cyl(p,steel,b,1.98,7.6,.19,.14)
+  ball(p,new T.MeshStandardMaterial({color:'#ffb53c',emissive:'#ff8a00',emissiveIntensity:.8}),b,2.14,7.6,.16,.2,.16)
+  box(p,steel,b,1,7.99,.32,.48,.06,.02)
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)box(p,'#cfd6da',b-.08+i*.08,.88+j*.1,8.03,.05,.06,.02,.008)
+  box(p,'#6d737a',(a+b)/2,-.1,7.76,b-a,.06,.12)
+  for(const y of [.05,1.6])box(p,steel,middle,y,7.72,wide,.14,.1,.02)
+  for(const x of [from+.07,middle,to-.07])box(p,steel,x,.83,7.73,.14,1.68,.1,.02)
+  for(let i=0;i<7;i++)box(p,i%2?'#b06c33':'#9b592b',middle,.22+i*.205,7.69,wide-.1,.17,.06,.015)
+  box(p,'#5b6168',to-.45,.08,8.02,.7,.52,.34,.06)
+}
+// The little arched gate across the footpath.
+function footGate(p){
+  const [a,b]=PATH_GAP,from=a+.18,wide=b-a-.36
+  for(let i=0;i<6;i++){
+    const high=.95+.4*Math.sin(PI*(i+.5)/6)
+    box(p,'#b9773f',from+(i+.5)*wide/6,-.1+high/2,7.6,wide/6-.03,high,.08,.03)
+  }
+  for(const y of [.18,.82])box(p,darkWood,(a+b)/2,y,7.66,wide,.11,.05)
+  box(p,darkWood,(a+b)/2,.5,7.66,wide*1.02,.09,.04).rotation.z=.46
+  for(const x of PATH_GAP){box(p,'#a9714a',x,.5,7.6,.3,1.4,.3,.06);ball(p,'#ffc93c',x,1.36,7.6,.21)}
+}
 function fence(p){
-  for(let x=-24;x<=24;x+=.55){
-    if(x>.2&&x<2.3)continue
+  const gaps=[PATH_GAP,[PILLARS[0]-.3,PILLARS[1]+.3]]
+  for(let x=-24;x<=24;x+=.5){
+    if(gaps.some(([a,b])=>x>a&&x<b))continue
     box(p,'#fff3d8',x,.27,7.6,.2,.95,.1,.04)
     cyl(p,'#fff3d8',x,.8,7.6,0,.18,.14,4).rotation.y=PI/4
   }
-  for(const [a,b] of [[-24,.2],[2.3,24]])for(const y of [.15,.52])box(p,'#e9d9b6',(a+b)/2,y,7.52,b-a,.1,.06)
-  for(const x of [.15,2.35]){box(p,'#a9714a',x,.45,7.6,.28,1.3,.28,.06);ball(p,'#ffd85c',x,1.2,7.6,.17)}
+  for(const [a,b] of [[-24,PATH_GAP[0]],[PATH_GAP[1],PILLARS[0]],[PILLARS[1],24]])
+    for(const y of [.15,.52])box(p,'#e9d9b6',(a+b)/2,y,7.52,b-a,.1,.06)
+  footGate(p)
+  driveGate(p)
+}
+// Is this spot taken by a building, a way or a piece of garden furniture?
+function taken(x,z){
+  return Math.hypot(x+3.9,z+1.6)<4.1||x>1&&x<5.9&&z>-4.2&&z<.3||x>DRIVE[0]-.3&&x<DRIVE[1]+.3&&z>-.2
+    ||z>7.2||Math.hypot(x-POND.x,z-POND.z)<2.5||Math.hypot(x-BENCH.x,z-BENCH.z)<1.3||Math.hypot(x-SWING.x,z-SWING.z)<1.5
+    ||PATH.some(([a,b])=>Math.hypot(x-a,z-b)<1)
+    ||[STABLE,POULTRY].some(g=>Math.abs(x-g.x)<4&&z>g.z-3&&z<g.z+3.8)
 }
 function greenery(p){
-  const clear=(x,z)=>Math.abs(x)<4.6&&Math.abs(z-.2)<4.4||z>7.2&&z<12.4||[BESIDE,FRONT].some(g=>Math.abs(x-g.x)<2.6*g.s&&Math.abs(z-g.z)<2.9*g.s)||Math.hypot((x+8.6)/1.3,z-3.6)<2.1
-  for(let i=0;i<900;i++){
-    const x=rand(-22,22),z=rand(-10,19)
-    if(clear(x,z))continue
+  for(let i=0;i<450;i++){
+    const x=rand(-22,22),z=rand(-17,7)
+    if(taken(x,z))continue
     for(let j=-1;j<=1;j++){
-      const b=shape(p,blade,pick(['#6fae47','#8fca55','#5f9c42','#a4d65f']),x+j*.09,-.06,z+rand(-.05,.05),.05,rand(.2,.42),.05)
+      const b=shape(p,blade,pick(['#6fae47','#8fca55','#5f9c42','#a4d65f']),x+j*.09,-.08,z+rand(-.05,.05),.05,rand(.18,.34),.05)
       b.rotation.z=-j*.35
     }
   }
-  const petals=['#ff8fb1','#ffd84d','#fff6f0','#c79bff','#ff7a59','#7fc8ff']
+  const petals=['#fff6f0','#ffd84d','#fff6f0','#ffb03a','#ff8fb1','#ff7a59']
   for(let i=0;i<120;i++){
-    const x=rand(-15,15),z=rand(-6,13),color=pick(petals)
-    if(clear(x,z))continue
+    const x=rand(-17,17),z=rand(-13,7),color=pick(petals)
+    if(taken(x,z))continue
     for(let k=0;k<4;k++){
-      const fx=x+rand(-.35,.35),fz=z+rand(-.3,.3),h=rand(.12,.3)
+      const fx=x+rand(-.35,.35),fz=z+rand(-.3,.3),h=rand(.12,.26)
       cyl(p,'#5f9c42',fx,-.2+h/2,fz,.018,h,undefined,5)
-      for(let n=0;n<5;n++)shape(p,tuft,color,fx+Math.cos(n*1.26)*.075,-.2+h,fz+Math.sin(n*1.26)*.075,.065,.035,.065)
+      for(let n=0;n<5;n++)shape(p,tuft,color,fx+Math.cos(n*1.26)*.075,-.2+h,fz+Math.sin(n*1.26)*.075,.07,.035,.07)
       shape(p,tuft,'#ffb52e',fx,-.17+h,fz,.042)
     }
   }
-  // Flower beds hugging the house.
-  for(let i=0;i<46;i++){
-    const x=rand(-5.6,-2.4),z=rand(3.8,5.2)
-    shape(p,leaf,'#5f9a46',x,-.06,z,.2,.16,.2)
-    shape(p,leaf,pick(petals),x+rand(-.1,.1),.14,z+rand(-.1,.1),.1,.08,.1)
+  // The flower bed beside the footpath.
+  for(let i=0;i<60;i++){
+    const x=rand(-5.9,-2.9),z=rand(3.5,4.9)
+    shape(p,leaf,'#5f9a46',x,-.06,z,.22,.17,.22)
+    shape(p,leaf,pick(['#ff8fb1','#ffd84d','#fff6f0','#ff7a59','#7fc8ff']),x+rand(-.1,.1),.14,z+rand(-.1,.1),.1,.08,.1)
   }
 }
-function furnishings(p){
-  // Pond with lily pads.
-  cyl(p,'#c9bea2',-8.6,-.19,3.6,2.05,.05,undefined,40).scale.x=1.3
-  for(let i=0;i<14;i++){
-    const a=i/14*PI*2
-    shape(p,pebble,pick(['#b9b4a6','#d2ccba','#9c978c']),-8.6+Math.cos(a)*2.55+rand(-.1,.1),-.12,3.6+Math.sin(a)*2,rand(.16,.3),.16,rand(.16,.28))
+// A young fir or a grown one: a trunk and stacked skirts, cheap enough to plant by the hundred.
+function pine(p,x,z,s){
+  const tree=group(p,x,-.2,z)
+  tree.scale.set(s*.78,s,s*.78)
+  cyl(tree,'#6a4633',0,.35,0,.14,.7,.18,7)
+  for(let i=0;i<5;i++){
+    const r=1.05-i*.18
+    shape(tree,skirt,['#24573a','#2c6a3c','#357a3e','#418c41','#52a046'][i],0,.9+i*.55,0,r,.95,r).rotation.y=i*.7
   }
-  // Lamp post and mailbox by the gate.
-  cyl(p,'#4a5a63',-6,1.1,8.2,.07,2.7,.1,8)
-  ball(p,new T.MeshStandardMaterial({color:'#fff1b8',emissive:'#ffc648',emissiveIntensity:.7}),-6,2.6,8.2,.24)
-  cyl(p,'#4a5a63',-6,2.87,8.2,0,.2,.36,8)
-  cyl(p,'#7a4a2e',3.3,.25,8.1,.07,1,undefined,8)
-  box(p,'#e8564a',3.3,.9,8.1,.7,.42,.42,.14)
-  box(p,'#ffd85c',3.68,1.05,8.1,.05,.4,.1)
-  // A bench and apple crate under the trees.
-  box(p,'#b57747',10.6,.25,2.6,2,.13,.6,.04)
-  box(p,'#b57747',10.6,.75,2.3,2,.4,.1,.04)
-  for(const x of [9.8,11.4])box(p,'#6b4330',x,.02,2.6,.14,.45,.5,.03)
+}
+function saplings(p){
+  for(let i=0;i<180;i++){
+    const x=rand(-23,23),z=rand(-14,6.6)
+    if(!taken(x,z)&&!taken(x+.4,z)&&!taken(x-.4,z))pine(p,x,z,rand(.13,.2))
+  }
+}
+function bench(p){
+  const g=group(p,BENCH.x,-.2,BENCH.z),oakwood='#c4813f'
+  g.scale.setScalar(.78)
+  g.rotation.y=.3
+  for(const z of [-.18,.04,.26])box(g,oakwood,0,.52,z,1.9,.08,.18,.02)
+  for(const y of [.82,1.08])box(g,oakwood,0,y,-.34,1.9,.18,.08,.02)
+  for(const x of [-.86,.86]){
+    for(const z of [-.3,.3])box(g,darkWood,x,z<0?.6:.36,z,.12,z<0?1.2:.72,.12,.03)
+    box(g,darkWood,x,.74,0,.14,.08,.72,.03)
+  }
+}
+// A garden swing on two A-shaped frames.
+function swing(p){
+  const g=group(p,SWING.x,-.2,SWING.z),timber='#a8662f'
+  g.scale.setScalar(.9)
+  g.rotation.y=-.25
+  for(const x of [-.95,.95]){
+    for(const s of [-1,1])limb(g,timber,vec(x,0,s*.6),vec(x,1.9,0),.09,.08)
+    box(g,timber,x,.75,0,.09,.09,.75,.02)
+  }
+  box(g,darkWood,0,1.9,0,2.25,.15,.17,.04)
+  for(const x of [-.66,.66])for(const z of [-.2,.2])cyl(g,'#6b5a46',x,1.22,z,.018,1.3,undefined,6)
+  for(const z of [-.16,.08])box(g,wood,0,.56,z,1.45,.08,.22,.02)
+  for(const y of [.82,1.04])box(g,wood,0,y,-.3,1.45,.16,.07,.02)
+}
+function furnishings(p){
+  // A round pond ringed with stones.
+  cyl(p,'#c9bea2',POND.x,-.19,POND.z,1.95,.05,undefined,40)
+  for(let i=0;i<22;i++){
+    const a=i/22*PI*2
+    shape(p,pebble,pick(['#cfcabd','#e2ddd0','#b7b2a5']),POND.x+Math.cos(a)*2.02+rand(-.05,.05),-.12,POND.z+Math.sin(a)*2.02,rand(.24,.32),.17,rand(.22,.3))
+  }
+  // Lamp post and mailbox on the pavement.
+  cyl(p,'#4a5a63',-7,1.1,8.6,.07,2.7,.1,8)
+  ball(p,new T.MeshStandardMaterial({color:'#fff1b8',emissive:'#ffc648',emissiveIntensity:.7}),-7,2.6,8.6,.24)
+  cyl(p,'#4a5a63',-7,2.87,8.6,0,.2,.36,8)
+  cyl(p,'#7a4a2e',.05,.25,8.2,.07,1,undefined,8)
+  box(p,'#e8564a',.05,.9,8.2,.62,.46,.46,.2)
+  box(p,'#ffd85c',.39,1.05,8.2,.05,.4,.1)
+  bench(p);swing(p)
+  for(const [x,z,s] of [[-14.5,-8,2.1],[-9.9,-6.3,2.2],[-16.4,-14,1.4],[-3.4,-13,1.1],[-4.2,-14.6,1.2],[15.4,-13.5,1.3]])
+    bush(group(p,x,-.45,z),0,0,s)
 }
 
 function butterfly(p,color){
@@ -323,8 +420,8 @@ function butterfly(p,color){
 }
 
 function pond(p){
-  const g=group(p,-8.6,-.13,3.6)
-  const water=add(g,new T.Mesh(new T.CircleGeometry(1.82,48),new T.ShaderMaterial({
+  const g=group(p,POND.x,-.13,POND.z)
+  const water=add(g,new T.Mesh(new T.CircleGeometry(1.8,48),new T.ShaderMaterial({
     uniforms:{time:clock},
     vertexShader:'varying vec2 spot;void main(){spot=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform float time;varying vec2 spot;
@@ -336,13 +433,12 @@ function pond(p){
       }`
   })))
   water.rotation.x=-PI/2
-  water.scale.x=1.3
   const rings=[[-1,.3],[.8,-.5],[.2,.7]].map(([x,z])=>{
     const ring=add(g,new T.Mesh(new T.RingGeometry(.86,1,40),new T.MeshBasicMaterial({color:'#ffffff',transparent:true,depthWrite:false})),x,.008,z)
     ring.rotation.x=-PI/2
     return ring
   })
-  const pads=[[-1.4,-.4],[-.3,.9],[1.3,.4],[.5,-1],[-1,.8],[1.6,-.3]].map(([x,z],i)=>{
+  const pads=[[-1.1,-.4],[-.3,.9],[1.1,.4],[.5,-1],[-.8,.8],[1.2,-.3]].map(([x,z],i)=>{
     const pad=group(g,x,.02,z)
     cyl(pad,'#4f9d54',0,0,0,.24,.02,undefined,12)
     if(i%2)shape(pad,leaf,'#ffb3cd',0,.06,0,.11,.09,.11)
@@ -370,49 +466,64 @@ export function createYard(canvas){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,200)
-  const sun=add(scene,new T.DirectionalLight(0xfff0d0,2.3),9,16,10)
+  const sun=add(scene,new T.DirectionalLight(0xfff0d0,2.5),9,16,10)
   Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.1,far:60})
   sun.shadow.mapSize.setScalar(lite?1024:2048)
   sun.shadow.normalBias=.03
   sun.castShadow=true
-  add(scene,new T.HemisphereLight(0xeaf6ff,0xbfd68a,1.55),0,1,0)
+  add(scene,new T.HemisphereLight(0xf4fbff,0xcbe090,1.75),0,1,0)
 
   const land=group(scene,0,0,0)
   ground(land)
-  // Far hills, to give the garden its depth.
-  for(const [x,z,w,h,c] of [[-22,-17,14,3.4,'#8fc4a0'],[-6,-20,13,2.5,'#a9d3b4'],[9,-18,12,3,'#99caa6'],[24,-17,13,3.6,'#8fc4a0']])
-    ball(land,c,x,-1.4,z,w,h,4)
   fence(land);furnishings(land)
+  saplings(land)
   const meadow=group(scene,0,0,0)
   greenery(meadow)
   bake(meadow,grassWind)
   const ripple=pond(scene)
-  for(const [x,z,s] of [[-12.6,6.4,1],[11.6,5.4,1.2],[-11,-2,1.3],[13,-4,.9]])rocks(land,x,z,s)
+  for(const [x,z,s] of [[10.2,4,1],[12,-5.6,.7],[-8.6,-6.4,.6],[-10.6,-12,.6]])rocks(land,x,z,s)
   bake(land)
+  // Two dense rows of firs close the garden, parting behind the logo.
+  const forest=group(scene,0,0,0)
+  for(const row of [-17.5,-15.2])for(let x=-31;x<=31;x+=1.15){
+    const at=x+rand(-.3,.3)
+    if(Math.abs(at)>2.9)pine(forest,at,row+rand(-.5,.5),rand(.66,.82))
+  }
+  bake(forest,leafWind)
 
   const house=group(scene,0,0,0)
-  createCottage(house)
-  house.rotation.y=-.67
+  createCottage(house,{lobby:true})
+  house.position.set(HOME.x,0,HOME.z)
+  house.rotation.y=HOME.turn
+  house.scale.set(...HOME.scale)
   bake(house)
 
-  const garage=group(scene,0,0,0)
+  const garage=group(scene,GARAGE.x,0,GARAGE.z)
   createGarageHouse(garage)
-  garage.rotation.y=-.4
+  garage.scale.set(...GARAGE.scale)
   bake(garage)
 
+  // The outbuildings share a finish of their own, to stand in the shade while they are locked.
+  const shut=solid.clone()
+
+  const stable=group(scene,0,0,0)
+  createStableHouse(stable)
+  stable.rotation.y=STABLE.turn
+  bake(stable,shut)
+
+  const poultry=group(scene,0,0,0)
+  createPoultryHouse(poultry)
+  poultry.rotation.y=POULTRY.turn
+  bake(poultry,shut)
+
   const trees=[
-    oak(scene,-9.4,-3.2,1.2),oak(scene,12,-3.4,1.15,1),oak(scene,-13.8,.6,.9,4),oak(scene,12.6,4.6,.85,2),
-    oak(scene,-5.4,-7.6,.95,2),oak(scene,6,-7.4,1,3),oak(scene,9.6,-6,.8,5),
-    oak(scene,-6.4,-2.6,.68,0,'#e8463c'),willow(scene,-12,3.6,1),birch(scene,10.8,.4,.85),birch(scene,11.7,-.4,.7)
+    oak(scene,-13.3,-1.7,.72,4),willow(scene,-11.2,2.8,.86),oak(scene,-11.7,-8.8,.75),oak(scene,-9.3,-14,.65,2),
+    oak(scene,6.4,-13.5,.7,3),oak(scene,4.3,-8.9,.6,0,'#f2c53d'),oak(scene,12.1,-13.4,.55,5),oak(scene,13.4,-6,.85),
+    birch(scene,9.8,-3.4,.8),oak(scene,12,2.8,.8,2),oak(scene,-18.5,-6,.9),oak(scene,18,-2,.85)
   ]
-  for(let x=-30;x<=30;x+=2.3){
-    const near=Math.abs(x)<6
-    trees.push(fir(scene,x+rand(-.6,.6),rand(-11.8,-9.8),near?rand(.45,.6):rand(.6,.95)))
-  }
-  trees.push(fir(scene,-7.6,-5.6,1.15),fir(scene,8.6,-5.8,1.3),fir(scene,12.2,-7,1.1),fir(scene,-13,-5,1.2))
 
   const petals=Array.from({length:42},(_,i)=>{
-    const [x,z,color]=[[-5.4,-7,'#ffb6d0'],[6,-6.8,'#ffd23e'],[12,4.6,'#fbaecb'],[-12.8,.8,'#ee8a33'],[-9.4,-2.6,'#86c24a'],[11,-.2,'#8cc565']][i%6]
+    const [x,z,color]=[[-10.4,-13.5,'#ffb6d0'],[5.4,-13,'#ffd23e'],[11,2.8,'#fbaecb'],[-14.4,-1.6,'#ee8a33'],[-12.6,-8.4,'#86c24a'],[9,-3,'#8cc565']][i%6]
     const petal=add(scene,new T.Mesh(leaf,paint(color)))
     petal.scale.set(.13,.035,.09)
     return {petal,x,z,delay:rand(),drift:rand(3,7)}
@@ -455,6 +566,9 @@ export function createYard(canvas){
     last=now
     render(now/1000)
   }
+  function lock(on){
+    for(const b of [stable,poultry])b.traverse(m=>m.isMesh&&m.material.color.set(on?'#9497a6':'#ffffff'))
+  }
   function stop(){cancelAnimationFrame(frame);frame=0}
   function start(){
     stop();resize()
@@ -472,28 +586,34 @@ export function createYard(canvas){
     // The box corners overshoot a turned building a little.
     return box.expandByVector(box.getSize(new T.Vector2()).multiplyScalar(-.08))
   }
-  // Frames the house large and reports where both buildings sit, so they can be clicked.
+  // Frames the house large and reports where the buildings sit, so they can be clicked.
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
     renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.25:1.5))
     renderer.setSize(w,h,false)
-    const aspect=w/h,half=Math.max(7.4,5.3/aspect),tall=aspect<.8
-    // A tall screen keeps its upper part for the room clouds.
-    const lift=2.75+(tall?half*.34:0)
+    const aspect=w/h,tall=aspect<.8,half=tall?7.8/aspect:Math.max(8.5,12.4/aspect)
+    // The street stays at the foot of a wide screen; a tall one keeps its upper part for the room clouds.
+    const lift=tall?2.75+half*.34:(.666*half-3.64)/Math.cos(PITCH)-.2
     camera.position.set(0,lift+Math.sin(PITCH)*60,Math.cos(PITCH)*60)
     camera.lookAt(0,lift,0)
     Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    const wide=half*aspect,spot=wide<9?FRONT:BESIDE
-    // A nearly wide enough screen only draws the garage closer to the house; a stubby tall one, further back.
-    const bottom=(half-(lift+.2)*Math.cos(PITCH))/Math.sin(PITCH)
-    garage.position.set(Math.min(spot.x,wide-2.6),.2*(spot.s-1),Math.min(spot.z,bottom-1.7))
-    garage.scale.setScalar(spot.s)
+    const wide=half*aspect
+    for(const [building,spot] of [[stable,STABLE],[poultry,POULTRY]]){
+      building.position.set(Math.sign(spot.x)*Math.min(Math.abs(spot.x),wide-spot.edge),.2*(spot.s-1),spot.z-(tall?2:0))
+      building.scale.set(spot.s,spot.s*.86,spot.s)
+    }
     renderer.shadowMap.needsUpdate=true
     render(performance.now()/1000)
-    return {house:onScreen(house,w,h),garage:onScreen(garage,w,h)}
+    // The room clouds fly out of the chimney.
+    const at=(building,x,y,z)=>{
+      const v=building.localToWorld(new T.Vector3(x,y,z)).project(camera)
+      return new T.Vector2((v.x+1)*w/2,(1-v.y)*h/2)
+    }
+    return {house:onScreen(house,w,h),garage:onScreen(garage,w,h),stable:onScreen(stable,w,h),poultry:onScreen(poultry,w,h),
+      chimney:at(house,.85,6.36,.55),locks:{stable:at(stable,...STABLE.lock),poultry:at(poultry,...POULTRY.lock)}}
   }
-  return {start,stop,resize}
+  return {start,stop,resize,lock}
 }

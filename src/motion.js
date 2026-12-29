@@ -21,10 +21,15 @@ export function tween(key,ms,step,finish){
 // The hand on the pointer; the garage swaps in work gloves.
 export const hands={open:tools[0][2],closed:grip}
 const cursor=document.querySelector('#cursor')
-let last=null,working=false
+let last=null,working=false,carrying=false,parked=null
 export const toolBusy=()=>working
+// A tool shown in the scene itself takes the place of the one on the pointer.
+export function hideCursor(on){carrying=on;parked=null;syncCursor()}
+// Over the bin the pointer stays out of the way until it moves off or the load is in.
+export function parkCursor(){carrying=true;parked=last;syncCursor()}
+export function unparkCursor(){if(parked)hideCursor(false)}
 function syncCursor(){
-  cursor.hidden=working||!last||(last.touch&&!cursor.classList.contains('held'))
+  cursor.hidden=working||carrying||!last||(last.touch&&!cursor.classList.contains('held'))
   if(cursor.hidden)return
   cursor.style.left=last.x+'px'
   // A held item rides higher above a fingertip (see carry), so the hand follows it up.
@@ -42,6 +47,7 @@ export function pointerTool(tool,held=false){
 }
 export function follow(e){
   last=e?{x:e.clientX,y:e.clientY,touch:e.pointerType==='touch'}:null
+  if(parked&&last&&Math.hypot(last.x-parked.x,last.y-parked.y)>70)carrying=!!(parked=null)
   syncCursor()
 }
 export function releasePointer(tool,e){
@@ -138,7 +144,9 @@ export function useTool(tool,at,duration,step,finish){
   else if(tool===3||tool===5)suction(root,unit)
   else if(tool===7)spray(root,unit,'mist',30,.3,-.24,.2,.07)
   else if(tool===8)spray(root,unit,'drop',44,.16,-.25,.24,.045)
-  else foam(root,unit)
+  else if(tool===9||tool===10)spray(root,unit,'crumb',30,0,0,.3,.045)
+  // The hammer needs nothing flying round it.
+  else if(tool!==15)foam(root,unit)
   tween(root,duration,t=>{
     step(t)
     const pt=at()
@@ -156,6 +164,18 @@ export function useTool(tool,at,duration,step,finish){
     }
     if(tool===7){x=.1*sweep;y=.03*sweep;angle=6*Math.sin(Math.PI*10*t)*arc}
     if(tool===8){x=.26*sweep;y=.05*sweep;angle=-9*sweep}
+    // The fork digs in and lifts, twice; the broom sweeps aside; the brush scrubs in short strokes.
+    if(tool===9){
+      const dig=Math.sin(Math.PI*(t*2%1))
+      x=.12*dig;y=-.34*dig;angle=-24*dig
+    }
+    if(tool===10){x=.36*sweep;y=-.05*Math.abs(sweep);angle=-17*sweep}
+    // The hammer rises, strikes and bounces once.
+    if(tool===15){
+      const lift=t<.24?Math.sin(t/.24*Math.PI/2):t<.38?1-((t-.24)/.14)**2:t<.58?.28*Math.sin((t-.38)/.2*Math.PI):0
+      x=.22*lift;y=-.3*lift;angle=42*lift
+    }
+    if(tool===11){x=.2*Math.sin(Math.PI*9*t)*Math.min(1,arc*3);y=.07*sweep;angle=4*sweep}
     if(tool===4){
       const tilt=Math.min(1,t*5,(1-t)*5)
       angle=-50*tilt;y=-.52*tilt

@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 def check(browser):
-    page=browser.new_page(viewport={"width":1360,"height":852})
+    page=browser.new_page(locale='ru-RU',viewport={"width":1360,"height":852})
     errors=[]
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("""
@@ -54,7 +54,7 @@ def check(browser):
         return [t.loopEnd-t.loopStart,b.numberOfChannels,Math.abs(v[start]-v[v.length-1])]
     }""")
     print('Music loop',duration,'s, channels',channels,'seam',seam)
-    assert 107<duration<109 and channels==2 and seam<.02
+    assert 57<duration<60 and channels==2 and seam<.02
     assert level("combined")>.00005
     volume("music",0)
     volume("rain",0)

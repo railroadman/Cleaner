@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 def state(page):
-    return page.evaluate("JSON.parse(localStorage.getItem('cleaner.garage.1'))")
+    return page.evaluate("JSON.parse(localStorage.getItem('cleaner.garage.2'))")
 
 TOOLS=['Рука','Пылесос','Растворитель','Мойка','Губка','Тряпка']
 GROUPS=['Вымыть пол','Отмыть масло','Убрать мусор','Убрать пыль','Протереть окно и верстак','Помыть машину']
@@ -33,10 +33,10 @@ categories=[
     ('wrench',11,(-2.95,3.75,-4.84)),('driver',8,(-3.15,2.4,-4.84)),('pliers',5,(-.9,3.75,-4.84)),
     ('hammer',4,(.85,3.75,-4.84)),('measure',5,(-1.1,2.4,-4.84)),('saw',5,(.85,2.4,-4.84)),
     ('fastener',8,(-3.15,.9,-3.33)),('socket',8,(-1.2,.9,-3.33)),('supply',7,(.75,.9,-3.33)),
-    ('power',5,(-6.3,3.86,-2.6)),('battery',6,(-6.3,3.06,-2.6)),('fluid',6,(-6.3,2.26,-2.6)),
-    ('part',5,(-6.3,1.46,-2.6)),('heavy',5,(-6.3,.66,-2.6)),
+    ('power',5,(-6.3,3.86,-2.35)),('bits',4,(-6.3,3.06,-2.35)),('fluid',6,(-6.3,2.26,-2.35)),
+    ('part',5,(-6.3,1.46,-2.35)),('battery',4,(-6.3,.66,-2.35)),
     ('care',6,(5.2,1.4,-4.5)),('scrub',6,(5.2,.65,-4.5)),('cloth',4,(5.6,2.2,-4.84)),('wash',2,(2.85,.9,-4.6)),
-    ('wheel',4,(-6.75,1.3,.8)),('tyrekit',3,(-6.55,3.15,.8)),('wear',7,(-6.75,1.9,3.6))
+    ('wheel',4,(-6.75,1.3,.8)),('tyrekit',6,(-6.55,3.15,.8)),('wear',7,(-6.75,1.9,3.6))
 ]
 DRAWERS=(-3.15,-1.2,.75)
 
@@ -80,11 +80,11 @@ def play(page):
         page.wait_for_timeout(60)
 
     # A wrong section costs seven seconds and returns the thing.
-    heavy=[at for key,_,at in categories if key=='heavy'][0]
+    batteries=[at for key,_,at in categories if key=='battery'][0]
     first=next(i for i,row in enumerate(rows) if own[i]=='wheel' and row[5]=='floor')
-    drag(first,heavy)
+    drag(first,batteries)
     assert state(page)['items'][first]==rows[first]
-    assert state(page)['timer']['mistakes']==1 and 7000<=state(page)['timer']['ms']<12000,state(page)['timer']
+    assert state(page)['timer']['mistakes']==1 and 2000<=state(page)['timer']['ms']<7000,state(page)['timer']
 
     # A closed drawer takes nothing and costs nothing.
     assert state(page)['furniture']=={'drawer-g-fastener':True,'drawer-g-socket':True,'drawer-g-supply':True}
@@ -142,7 +142,7 @@ def play(page):
     def rub(tool,done):
         """Hold the tool down and go over the car until done() or the passes run out."""
         page.keyboard.press(tool)
-        corners=[project(x,y,z) for x in (3.5,5.9) for y in (.1,1.75) for z in (-.9,3.5)]
+        corners=[project(x,y,z) for x in (3.4,6) for y in (.1,1.8) for z in (-1.2,3.8)]
         xs,ys=[c[0] for c in corners],[c[1] for c in corners]
         for step in (10,8,8,6,6,6,6):
             mouse.move(*project(4.75,1.0,1.3))
@@ -308,8 +308,8 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader'])
         for w,h in ((768,1024),(1360,852),(1024,768),(844,390)):
-            lobby(browser.new_page(viewport={'width':w,'height':h}))
-        panel(browser.new_page(viewport={'width':1360,'height':852}))
-        phone(browser.new_page(viewport={'width':390,'height':844},has_touch=True))
-        play(browser.new_page(viewport={'width':1360,'height':852}))
+            lobby(browser.new_page(locale='ru-RU',viewport={'width':w,'height':h}))
+        panel(browser.new_page(locale='ru-RU',viewport={'width':1360,'height':852}))
+        phone(browser.new_page(locale='ru-RU',viewport={'width':390,'height':844},has_touch=True))
+        play(browser.new_page(locale='ru-RU',viewport={'width':1360,'height':852}))
         browser.close()

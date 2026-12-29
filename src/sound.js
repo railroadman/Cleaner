@@ -5,9 +5,21 @@ const random=(a,b)=>a+(b-a)*Math.random()
 // What the garage groups are made of.
 const stuff={}
 for(const [made,groups] of Object.entries({
-  metal:'wrench driver pliers measure saw fastener socket heavy tyrekit',
-  wood:'hammer',rubber:'wheel wash',plastic:'supply power battery fluid part care scrub',cloth:'cloth wear'
+  metal:'wrench driver pliers measure saw fastener socket tyrekit',
+  wood:'hammer',rubber:'wheel wash',plastic:'supply power bits battery fluid part care scrub',cloth:'cloth wear'
 }))for(const group of groups.split(' '))stuff['g-'+group]=made
+// The same for the stable, where the things of both horses sound alike.
+for(const [made,groups] of Object.entries({
+  metal:'strap',wood:'desk',rubber:'ball',plastic:'bucket',cloth:'saddle cloth chest closet board'
+}))for(const group of groups.split(' '))for(const end of ['','-leaf','-star'])stuff['s-'+group+end]=made
+// And for the bathroom, where every thing is its own kind.
+for(const [made,kinds] of Object.entries({
+  plastic:'shampoo balm gel foam boat brush-blue brush-pink paste comb clip detergent softener roll-brush paddle curlers face-scrub',
+  glass:'mask scrub soap-pump rinse cream serum face',
+  paper:'powder refill bar-a bar-b tissue wrapper empty-tube',
+  rubber:'duck whale',wood:'hairbrush',
+  cloth:'pads loofah bands hand-towel towel-cream towel-peach towel-blue cloth-white cloth-pink cloth-mint robe stripes slipper-a slipper-b rug sock-a sock-b tee pyjama pad'
+}))for(const kind of kinds.split(' '))stuff['b-'+kind]=made
 
 export class RoomSound{
   constructor(){
@@ -331,6 +343,10 @@ export class RoomSound{
       'place cloth':()=>{
         noise([1300,480],.23,0,.26,.04,.55);noise([2900,1700],.07,.06,.2,.06);v('sine',[130,80],.045,.02,.12,.02)
       },
+      'pick glass':()=>{noise([5200,4100],.07,0,.035,.002,3);note(2630,.05,0,.2);note(4080,.022,.005,.12)},
+      'place glass':()=>{v('sine',[230,150],.08,0,.1);note(1980,.075,0,.34);note(3170,.035,.004,.22);noise([4300,3000],.09,0,.04,.002)},
+      'pick paper':()=>{noise([3200,5200,2600],.15,0,.16,.01,.8);noise([4600,3300],.09,.07,.09,.004)},
+      'place paper':()=>{v('sine',[170,100],.07,0,.09);noise([2600,1400],.17,0,.14,.006,.7);noise([4800,3600],.06,.05,.08,.004)},
       'pick ratchet':()=>{for(let i=0;i<7;i++)click(i*.048)},
       'place ratchet':()=>{
         v('sine',[200,100],.13,0,.12);note(1400,.04,0,.3)
@@ -400,8 +416,42 @@ export class RoomSound{
         v('triangle',[115,228,234,230,108],.08,0,.94,.09)
         for(let i=0;i<14;i++)noise([random(900,2200)],.07,.08+i*.06,.05,.004,1.4)
         break
+      case 'fork':
+        for(const time of [.04,.5]){
+          noise([2600,4200,2200],.17,time,.3,.05,.7)
+          noise([1500,3100],.1,time,.09,.003,3);note(1720,.022,time,.2);note(2590,.012,time,.16)
+          for(let i=0;i<6;i++)noise([random(2400,5200)],.06,time+.12+i*.04,.03,.002,3)
+        }
+        break
+      case 'broom':
+        for(let i=0;i<4;i++){
+          noise(i%2?[1900,3600,2100]:[2300,4300,1700],.2,i*.222,.21,.07,.6)
+          for(let k=0;k<4;k++)noise([random(3200,6000)],.04,i*.222+.05+k*.03,.025,.002,3)
+        }
+        break
+      case 'scrub':
+        for(let i=0;i<8;i++)noise(i%2?[1500,2700]:[2500,1300],.17,i*.108,.1,.025,1)
+        noise([4800,6000],.035,.1,.8,.2)
+        break
+      // The tub and the taps of the bathroom, a stretch at a time.
+      case 'bathFill':
+        noise([2100,2700,1900],.09,0,.95,.08)
+        for(let i=0;i<7;i++){const hz=random(500,1100);v('sine',[hz,hz*1.5],.022,i*.13,.11,.005)}
+        break
+      case 'bathDrain':
+        noise([520,300,460],.14,0,.95,.09,1.2)
+        for(let i=0;i<5;i++){const hz=random(130,300);v('sine',[hz,hz*2.1],.06,i*.18,.14,.01)}
+        break
+      case 'drip':
+        v('sine',[620,1300],.07,.1,.09,.003);v('sine',[520,980],.04,.34,.08,.003)
+        break
       case 'open':
       case 'close':
+        // The lids of the basket and the bin, and the soft runners of the vanity.
+        if(material.endsWith('-lid')){noise([900,600],.1,0,.07,.004);v('triangle',[300,210],.07,0,.09,.003);break}
+        if(material==='drawer-top'||material==='drawer-bottom'){
+          noise(name==='open'?[300,520]:[520,300],.11,0,.36,.07,.7);v('triangle',[190,130],.06,.33,.11,.004);break
+        }
         // A loaded workbench drawer: rollers, a low rumble, the stop and the tools inside.
         if(material.startsWith('drawer-')){
           const out=name==='open'
@@ -422,9 +472,116 @@ export class RoomSound{
         noise([3300,1950],.19,0,.042,.002)
         note(715,.053,.025,.08)
         break
+      // The stable. A bolt slides and clacks; to shut it waits for the door.
+      case 'latch':
+      case 'shut':{
+        const at=name==='shut'?.5:0
+        if(at){noise([420,260],.11,.1,.4,.1,.7);v('sine',[150,70],.11,at-.03,.13,.004)}
+        noise([2300,3500],.07,at,.16,.03,1.4)
+        noise([3800,2100],.18,at+.15,.045,.002,1.5);v('sine',[230,130],.08,at+.15,.09,.003)
+        note(1480,.042,at+.15,.16);note(2350,.018,at+.152,.1)
+        break
+      }
+      case 'hooves':{
+        const soft=material==='grass',hz=random(150,185)
+        v('sine',[hz,hz*.5],soft?.06:.12,0,.1,.004)
+        noise(soft?[520,240]:[1000,380],soft?.05:.08,0,soft?.08:.05,.004,1)
+        if(!soft)v('triangle',[430,310],.022,0,.05,.002)
+        break
+      }
+      case 'chew':
+        for(const time of [0,.74]){
+          noise([1250,650],.07,time,.15,.04,1.1)
+          for(let i=0;i<4;i++)noise([random(2200,3800)],.028,time+.02+i*.03,.022,.003,3)
+        }
+        break
+      case 'drink':
+        noise([900,1500,800],.03,0,.24,.07,1.2)
+        v('sine',[210,430],.05,.03,.1,.012);v('sine',[260,140],.045,.17,.1,.012)
+        break
+      case 'straw':
+        for(let i=0;i<5;i++){
+          noise(i%2?[3900,2300]:[2100,3700],.1,i*.13,.2,.06,.8)
+          for(let k=0;k<4;k++)noise([random(3600,6400)],.045,i*.13+k*.03,.022,.002,3)
+        }
+        break
+      case 'dung':
+        // Two forkfuls: lifted out of the straw, then landing in the barrow.
+        for(const time of [.05,.42]){
+          noise([1100,2300,1300],.13,time,.22,.05,.8);note(1720,.012,time,.14)
+          v('sine',[135,60],.13,time+.5,.16,.008);noise([460,210],.13,time+.5,.13,.01)
+        }
+        break
+      case 'barrow':
+        v('sine',[170,90],.09,0,.1);noise([280,430,380,300],.17,0,1.15,.14,.7)
+        for(let i=0;i<4;i++)v('sine',[960,1230,1010],.01,.1+i*.27,.13,.035)
+        for(let i=0;i<7;i++)noise([760,400],.07,.05+i*.15,.045,.003,1.2)
+        break
+      case 'snort':
+        noise([650,1500,600],.09,0,.36,.05,.7)
+        for(let i=0;i<7;i++)noise([random(450,1000)],.08,.05+i*.045,.045,.01,1.1)
+        noise([850,480],.05,.44,.28,.07,.7)
+        break
       case 'pillow':noise([1650,540],.196,0,.32,.075);break
+      // The poultry house.
+      case 'cluck':
+        for(const [i,hz] of [520,470,680].entries())v('sawtooth',[hz,hz*.72],i<2?.026:.034,i*.13+(i>1?.05:0),i<2?.07:.15,.008)
+        break
+      case 'honk':
+        for(const time of [0,.27]){
+          v('sawtooth',[380,330,300],.045,time,.2,.02);v('square',[765,660],.012,time,.18,.02)
+          noise([1500,1100],.03,time,.18,.03,3)
+        }
+        break
+      case 'gobble':
+        for(let i=0;i<9;i++)v('sawtooth',[430-i*14,300-i*9],.03,i*.055,.05,.006)
+        break
+      case 'flap':
+        for(let i=0;i<4;i++)noise([750,1900,500],.12,i*.11,.09,.035,.8)
+        break
+      case 'splash':
+        noise([1400,3100,900],.08,0,.34,.04,.7)
+        for(let i=0;i<6;i++){const hz=random(500,1100);v('sine',[hz,hz*1.7],.03,.06+i*.05,.09,.004)}
+        break
+      case 'drain':
+        noise([900,600,320],.11,0,2.7,.25,1.2)
+        for(let i=0;i<26;i++){const hz=random(130,360);v('sine',[hz*1.8,hz],.035,.2+i*.095,.11,.006)}
+        break
+      case 'fill':
+        noise([1900,2600,2200],.09,0,2.8,.2,.8)
+        for(let i=0;i<30;i++){const hz=random(380,620)+i*16;v('sine',[hz,hz*1.4],.026,.1+i*.09,.1,.004)}
+        break
+      case 'scoop':
+        noise([2600,3800,1600],.1,0,.16,.01,1.4);v('triangle',[880,760],.018,.02,.11)
+        noise([650,260],.19,.5,.16,.008);v('sine',[140,62],.14,.5,.17,.008)
+        break
+      case 'sweep':
+        for(let i=0;i<2;i++){
+          noise([2100,4100,2400],.19,i*.27,.24,.08,.6)
+          for(let k=0;k<6;k++)noise([random(3400,6600)],.04,i*.27+.04+k*.028,.02,.002,3)
+        }
+        break
+      case 'net':
+        noise([1100,2500,800],.1,0,.3,.06,.8)
+        for(let i=0;i<7;i++){const hz=random(700,1500);v('sine',[hz,hz*1.5],.022,.2+i*.06,.07,.004)}
+        break
+      case 'egg':
+        v('sine',[950,720],.07,0,.07,.002);v('sine',[1600,1450],.018,0,.05,.002)
+        noise([1200,600],.05,.04,.12,.02)
+        break
+      case 'hammer':
+        noise([1800,3200],.15,.36,.05,.001,1.5)
+        v('sine',[230,85],.2,.36,.14,.002);v('triangle',[660,520],.05,.36,.1,.002)
+        break
+      case 'shine':
+        for(const [i,hz] of [784,988,1175,1568,1976].entries()){v('sine',[hz,hz],.05,i*.09,.55,.005);v('sine',[hz*2,hz*2],.012,i*.09,.3,.005)}
+        break
+      case 'creak':
+        v('sawtooth',[210,340,190],.016,0,.42,.07);v('sawtooth',[223,352,201],.012,.02,.4,.07)
+        break
       case 'select':v('sine',[520,735],.063,0,.117);break
       case 'return':v('sine',[314,201],.064,0,.19,.021);break
+      case 'deny':v('square',[196,165],.035,0,.11,.006);v('square',[147,110],.04,.15,.17,.006);break
       case 'time':
         note(783.99,.10,0,.45)
         note(523.25,.10,.21,.65)

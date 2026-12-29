@@ -20,3 +20,9 @@ Thumbs.db
 .DS_Store
 .idea/
 .vscode/
+
+# kept out of the repository for now
+docs/
+birds.html
+Room-Cleaner-Stable.pdf
+CLAUDE.md

@@ -62,7 +62,54 @@ export const tools=[
  <g class="handle"><path d="M32 26 15 42" stroke-width="8"/><path d="M32 26 15 42" stroke="#cfd9df" stroke-width="3.5"/></g>
  <path fill="#f2c230" d="M31 16l23 6q7 3 5 11l-4 12-9-3 3-9-6-2-6 6-10-9Z"/>
  <path fill="#353f49" d="M10 37l10 10-7 5-8-8Z"/></g>
- <g class="glint" fill="none" stroke="#4fa9d2"><path d="M7 51 2 59M12 54l-1 8M4 48 0 51"/></g>`)]
+ <g class="glint" fill="none" stroke="#4fa9d2"><path d="M7 51 2 59M12 54l-1 8M4 48 0 51"/></g>`)],
+ ['Вилы','Уберите вилами навоз и постелите солому',draw(`
+ <g transform="rotate(38 32 32)">
+ <path stroke="#7a4a22" stroke-width="8" d="M32-5V26"/><path stroke="#dfa65a" stroke-width="4" d="M32-5V26"/>
+ <path fill="none" stroke="#27434d" stroke-width="8" d="M14 62V42Q14 34 22 34H42Q50 34 50 42V62M26 62V34M38 62V34M32 34V25"/>
+ <path fill="none" stroke="#dbe5ea" stroke-width="3.6" d="M14 62V42Q14 34 22 34H42Q50 34 50 42V62M26 62V34M38 62V34M32 34V25"/>
+ </g>`)],
+ ['Метла','Сметите метлой паутину и солому',draw(`
+ <g transform="rotate(36 32 32)">
+ <path stroke="#7a4a22" stroke-width="7.5" d="M32-6V28"/><path stroke="#dfa65a" stroke-width="3.5" d="M32-6V28"/>
+ <g stroke="#96621a"><path fill="#f7c948" d="M24 33H40Q43 46 51 58L45 61 41 58 37 63 32 59 27 63 23 58 19 61 13 58Q21 46 24 33Z"/>
+ <path fill="none" stroke="#c48a22" stroke-width="2" d="M28 40 22 55M32 40V56M36 40 42 55"/></g>
+ <path fill="#e0563f" stroke="#8f2f22" d="M25 26H39L41 36H23Z"/><path stroke="#ffc2a8" stroke-width="2" d="M27 31H37"/>
+ </g>`)],
+ ['Щётка','Ототрите щёткой маты и следы копыт',draw(`
+ <g transform="rotate(24 32 40)">
+ <path stroke="#7a4a22" stroke-width="7.5" d="M32-4V32"/><path stroke="#dfa65a" stroke-width="3.5" d="M32-4V32"/>
+ <path fill="#fff6dc" stroke="#8d7a55" d="M8 41H56L60 56 54 53 50 58 44 53 38 58 32 53 26 58 20 53 14 58 10 53 4 56Z"/>
+ <path fill="none" stroke="#c9b48a" stroke-width="2" d="M17 45 15 50M27 45 26 50M37 45 38 50M47 45 49 50"/>
+ <rect x="6" y="31" width="52" height="12" rx="5" fill="#3f8fd0" stroke="#1f5380"/><path stroke="#b9e0ff" d="M12 35H30"/>
+ </g>
+ <g class="glint" fill="#e6fbff" stroke="#4fa9d2"><circle cx="7" cy="59" r="5"/><circle cx="17" cy="62" r="3.4"/><circle cx="53" cy="62" r="4.6"/><circle cx="60" cy="55" r="3"/></g>`)],
+ ['Корзина','Коснитесь яиц в гнёздах, потом коснитесь стола',draw(`
+ <g stroke="#7a4a22">
+ <path fill="none" stroke-width="7.5" d="M13 34Q14 8 32 8T51 34"/><path fill="none" stroke="#c98d45" stroke-width="3.5" d="M13 34Q14 8 32 8T51 34"/>
+ <ellipse cx="24" cy="32" rx="8" ry="10" fill="#e0a266"/><ellipse cx="40" cy="31" rx="9" ry="11" fill="#fff6e2"/>
+ <path fill="#d99b4e" d="M5 34H59L52 56Q32 62 12 56Z"/>
+ <path fill="none" stroke="#a96c2c" d="M9 43Q32 49 55 43M11 50Q32 56 53 50M20 36l3 22M32 37v23M44 36l-3 22"/>
+ <path stroke="#ffd897" d="M9 37Q32 42 55 37"/></g>`)],
+ ['Лопата','Возьмите комок и донесите его до бака',draw(`
+ <g transform="rotate(38 32 32)">
+ <path stroke="#7a4a22" stroke-width="8" d="M32-4V36"/><path stroke="#dfa65a" stroke-width="4" d="M32-4V36"/>
+ <path fill="none" stroke="#7a4a22" stroke-width="4" d="M25-4H39"/>
+ <path fill="#98a4aa" stroke="#27434d" d="M20 36H44L48 56Q40 63 32 63T16 56Z"/>
+ <path fill="#dbe5ea" stroke="none" d="M23 40h6l-2 18-7-4Z"/>
+ <path fill="#7d898f" stroke="#27434d" d="M27 32h10v8H27Z"/></g>`)],
+ ['Сачок','Подведите сачок под мусор на воде и донесите до бака',draw(`
+ <g stroke="#27434d">
+ <path stroke="#7a4a22" stroke-width="7.5" d="M34 32 57 7"/><path stroke="#dfa65a" stroke-width="3.5" d="M34 32 57 7"/>
+ <path fill="#e8f6fc" d="M8 38Q12 62 26 60T42 40Q26 52 8 38Z"/>
+ <path fill="none" stroke="#7fb4c8" stroke-width="1.6" d="M14 45 24 59M22 47l10 12M30 47l7 6M36 43 20 58M28 45 14 54"/>
+ <ellipse cx="25" cy="38" rx="17" ry="9" fill="#d6fff8" fill-opacity=".55" stroke="#2f7fbe" stroke-width="4" transform="rotate(-14 25 38)"/></g>`)],
+ ['Молоток','Постучите по сломанной вещи, пока она не починится',draw(`
+ <g stroke="#27434d">
+ <path stroke="#7a4a22" stroke-width="9" d="M24 24 54 55"/><path stroke="#dfa65a" stroke-width="5" d="M24 24 54 55"/>
+ <path stroke="#c9604f" stroke-width="5.5" d="M43 44 53 54"/>
+ <path fill="#98a4aa" d="M8 24 24 8q4-3 8 1l3 4-6 1-1 4 5 5-10 10-5-5-5 6q-5 0-8-4t3-6Z"/>
+ <path fill="#dbe5ea" stroke="none" d="M11 24 24 11l4 3-14 14Z"/></g>`)]
 ]
 // Work gloves, worn in the garage.
 export const glove=draw(`

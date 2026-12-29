@@ -4,21 +4,23 @@ import {group,box,cyl,ball,paint,add,PI} from './models.js'
 
 export const plaster='#e9dcc4',wood='#8a5a3a',darkWood='#6b4330'
 export const stones=['#a8a29a','#8f8a84','#bbb4a8'],tiles=['#c8874a','#d69a55','#b9773f','#dfaa66']
+// The home on the start screen is painted brighter than the one seen from its own yard.
+export const cream='#f4e9cf',sunny=['#e8782c','#f2913a','#da6a24','#f6a044']
 const glass=new T.MeshStandardMaterial({color:'#ffd36b',emissive:'#ffa326',emissiveIntensity:.85,roughness:.4})
 const pick=(list,i)=>list[((i%list.length)+list.length)%list.length]
 
-function gable(p,half,rise,y,z){
+function gable(p,half,rise,y,z,wall){
   const shape=new T.Shape()
   shape.moveTo(-half,0);shape.lineTo(half,0);shape.lineTo(0,rise)
-  const m=add(p,new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false}),paint(plaster)),0,y,z-.06)
+  const m=add(p,new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false}),paint(wall)),0,y,z-.06)
   m.castShadow=m.receiveShadow=true
 }
 // Ridge runs along local z; gables are the two ends.
-export function roof(p,x,z,turn,half,eave,rise,length){
+export function roof(p,x,z,turn,half,eave,rise,length,colors=tiles,wall=plaster){
   const g=group(p,x,0,z)
   g.rotation.y=turn
   const angle=Math.atan2(rise,half),run=Math.hypot(half,rise),over=.38
-  for(const end of [-1,1])gable(g,half,rise,eave,end*(length/2-.06))
+  for(const end of [-1,1])gable(g,half,rise,eave,end*(length/2-.06),wall)
   for(const s of [-1,1]){
     const slope=group(g,s*half,eave,0)
     slope.rotation.z=-s*angle
@@ -27,7 +29,7 @@ export function roof(p,x,z,turn,half,eave,rise,length){
     for(let r=0;r<rows;r++){
       const count=cols-r%2
       for(let c=0;c<count;c++){
-        const tile=cyl(slope,pick(tiles,r*3+c*7+(c>>1)),-s*(r*.27-over+.2),.085,(c-(count-1)/2)*step,.215,.07,.215,16)
+        const tile=cyl(slope,pick(colors,r*3+c*7+(c>>1)),-s*(r*.27-over+.2),.085,(c-(count-1)/2)*step,.215,.07,.215,16)
         tile.rotation.z=s*.11
       }
     }
@@ -100,19 +102,29 @@ function chimney(p){
   cyl(g,tiles[1],0,6.36,0,.06,.58,.82,4).rotation.y=PI/4
 }
 
-export function createCottage(parent){
-  const house=group(parent,0,0,0)
-  box(house,'#9b948a',.35,-.05,.2,7,.3,7,.12)
-  for(let i=0;i<7;i++){
-    const at=-2.55+i*.97
-    box(house,pick(stones,i),.35+at-.35,.14,3.45,.92,.22,.62,.11)
-    box(house,pick(stones,i+1),3.55,.14,at+.2,.62,.22,.92,.11)
-    box(house,pick(stones,i+2),-2.85,.14,at+.2,.62,.22,.92,.11)
+// `lobby` is the house of the start screen: a snug plinth, brighter paint and more windows.
+export function createCottage(parent,{lobby=false}={}){
+  const house=group(parent,0,0,0),wall=lobby?cream:plaster,colors=lobby?sunny:tiles
+  if(lobby){
+    box(house,'#9b948a',.45,-.05,.1,5.9,.3,5.7,.12)
+    for(let i=0;i<6;i++)box(house,pick(stones,i),-2+i*.98,.14,2.66,.92,.22,.56,.11)
+    for(let i=0;i<5;i++){
+      box(house,pick(stones,i+1),3.12,.14,-2.2+i*.98,.56,.22,.92,.11)
+      box(house,pick(stones,i+2),-2.22,.14,-2.2+i*.98,.56,.22,.92,.11)
+    }
+  }else{
+    box(house,'#9b948a',.35,-.05,.2,7,.3,7,.12)
+    for(let i=0;i<7;i++){
+      const at=-2.55+i*.97
+      box(house,pick(stones,i),.35+at-.35,.14,3.45,.92,.22,.62,.11)
+      box(house,pick(stones,i+1),3.55,.14,at+.2,.62,.22,.92,.11)
+      box(house,pick(stones,i+2),-2.85,.14,at+.2,.62,.22,.92,.11)
+    }
   }
-  box(house,plaster,0,1.55,.1,4,2.7,4.6,.03)
-  box(house,plaster,2.35,1.55,-1.05,1.1,2.7,2.3,.03)
-  roof(house,0,.1,0,2,2.9,2.25,4.6)
-  roof(house,1.55,-1.05,PI/2,1.2,2.9,1.55,2.7)
+  box(house,wall,0,1.55,.1,4,2.7,4.6,.03)
+  box(house,wall,2.35,1.55,-1.05,1.1,2.7,2.3,.03)
+  roof(house,0,.1,0,2,2.9,2.25,4.6,colors,wall)
+  roof(house,1.55,-1.05,PI/2,1.2,2.9,1.55,2.7,colors,wall)
   chimney(house)
 
   footing(house,0,2.42,0,4.1)
@@ -127,13 +139,11 @@ export function createCottage(parent){
   pane(house,-.1,1.6,2.4,0,.82,.82)
   pane(house,-.1,3.62,2.4,0,.54,.58)
   door(house,2,1.15,PI/2)
-  pane(house,2.9,1.6,-1.05,PI/2,.72,.82)
+  if(lobby)for(const z of [-.45,-1.65])pane(house,2.9,1.65,z,PI/2,.58,.76)
+  else pane(house,2.9,1.6,-1.05,PI/2,.72,.82)
   pane(house,2.9,3.4,-1.05,PI/2,.42,.42)
 
-  bush(house,-1.6,2.95)
-  bush(house,1.55,3,.85)
-  bush(house,3.3,.15,.9)
-  bush(house,3.4,-1.6)
-  bush(house,3.45,-2.3,.7)
+  for(const [x,z,s] of lobby?[[-1.6,2.8,.8],[1.4,2.85,.7],[3.2,-.3,.65],[3.2,-2.15,.65]]
+    :[[-1.6,2.95,1],[1.55,3,.85],[3.3,.15,.9],[3.4,-1.6,1],[3.45,-2.3,.7]])bush(house,x,z,s)
   return house
 }

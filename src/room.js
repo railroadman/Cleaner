@@ -1,10 +1,12 @@
 import * as T from 'three'
-import {layout,floorSpots,crumbs} from './layout.js'
+import {layout,floorSpots,crumbs,TV} from './layout.js'
 import {buildKitchen,floorGrime} from './kitchen.js'
 import {wood as grain,plaster,painted,linen} from './real.js'
 import {buildBathroom} from './bathroom.js'
 import {buildGarage,dirtLooks} from './garage.js'
 import {buildOutside} from './outside.js'
+import {buildStable} from './stable.js'
+import {buildPoultry} from './poultry.js'
 import {scene as world,group,box,cyl,ball,ring,texture,plane,shadow,label,model,types,itemNames,cream,honey,PI,add} from './models.js'
 
 export let items,slots,jobs,props,doors,plants,lighting
@@ -24,9 +26,9 @@ function building(kind,{x:X,z:Z}){
     c.fillStyle='#60300f40';c.fillRect(84,69,600,502)
   })
   plane(scene,underlay,0,-.595,.084,2*X+3.214,2*Z+2.93).rotation.x=-PI/2
-  box(scene,outside?'#7d5f43':garage?'#8f8b81':kind==='bath'?'#f4dfdc':'#a35e3b',0,-.30,0,2*X+.39,.51,2*Z+.39,.14)
-  box(scene,outside?'#6b8f45':garage?'#c9c6bd':kind==='bath'?'#fbeeee':oak,0,-.15,0,2*X+.42,.18,2*Z+.42,.085)
-  box(scene,outside?'#78a84c':garage?'#a9a69d':kind==='bath'?'#e9d3da':'#b57747',0,-.067,0,2*X+.1,.075,2*Z+.06,.03)
+  box(scene,outside?'#7d5f43':garage?'#8f8b81':'#a35e3b',0,-.30,0,2*X+.39,.51,2*Z+.39,.14)
+  box(scene,outside?'#6b8f45':garage?'#c9c6bd':oak,0,-.15,0,2*X+.42,.18,2*Z+.42,.085)
+  box(scene,outside?'#78a84c':garage?'#a9a69d':'#b57747',0,-.067,0,2*X+.1,.075,2*Z+.06,.03)
   if(outside){
     // A lawn with darker tufts and worn patches.
     const lawn=texture(1400,1000,c=>{
@@ -61,16 +63,6 @@ function building(kind,{x:X,z:Z}){
         a=b
       }
     }
-  }else if(kind!=='living'){
-    const bath=kind==='bath'
-    const tile=texture(1200,1000,c=>{
-      c.fillStyle=bath?'#eee9fb':'#f3e7cf';c.fillRect(0,0,1200,1000)
-      for(let i=0;i<12;i++)for(let j=0;j<10;j++){
-        c.fillStyle=(i+j)%2?(bath?'#cfc8f1':'#edd4ae'):(bath?'#f8f5ff':'#fff1d9')
-        c.beginPath();c.roundRect(i*100+1,j*100+1,98,98,5);c.fill()
-      }
-    })
-    box(scene,new T.MeshStandardMaterial({map:tile}),0,-.031,0,2*X,.062,2*Z)
   }else{
   const plank=texture(512,96,(c,w,h)=>{
     c.fillStyle='white';c.fillRect(0,0,w,h)
@@ -95,11 +87,11 @@ function building(kind,{x:X,z:Z}){
   if(!outside)for(const [x,z,w,angle] of [[0,rear,2*X+.37,0],[left,0,2*Z+.37,PI/2]]){
     const wall=group(scene,x,0,z)
     wall.rotation.y=angle
-    box(wall,{kitchen:kind==='kitchen'&&plaster('#dfd5c2'),bath:'#f7dcda',living:'#92cfc9',garage:'#efe3cb'}[kind],0,2.345,-.135,w,4.77,.27,.045)
-    const bathed=kind==='bath',cook=kind==='kitchen',crown=bathed?'#fdf3f2':garage?'#fff1cd':cook?grain('#7a5033'):'#f7d69f'
+    box(wall,{kitchen:kind==='kitchen'&&plaster('#dfd5c2'),living:'#92cfc9',garage:'#efe3cb'}[kind],0,2.345,-.135,w,4.77,.27,.045)
+    const cook=kind==='kitchen',crown=garage?'#fff1cd':cook?grain('#7a5033'):'#f7d69f'
     const panel=cook&&painted('#56685a')
-    box(wall,cook?panel:bathed?'#b9b1e6':garage?'#8c9567':'#609c98',0,.66,.01,w,1.35,.07)
-    for(let i=.11;i<w;i+=.40)box(wall,cook?panel:bathed?'#d3ccf4':garage?'#9aa374':'#83b6aa',i-w/2,.68,.06,.035,1.305,.039,.01)
+    box(wall,cook?panel:garage?'#8c9567':'#609c98',0,.66,.01,w,1.35,.07)
+    for(let i=.11;i<w;i+=.40)box(wall,cook?panel:garage?'#9aa374':'#83b6aa',i-w/2,.68,.06,.035,1.305,.039,.01)
     box(wall,cook?crown:trim,0,1.38,.055,w,.113,.15,.026)
     box(wall,cook?crown:trim,0,.102,.065,w,.20,.16,.03)
     box(wall,crown,0,4.745,-.127,w+.055,.132,.36,.048)
@@ -174,7 +166,6 @@ function landscape(p,x,y,z,w,h,window=false,soft=false){
   }
 }
 function decorate(kind){
-  if(kind==='bath')return
   const p=windowWall,cook=kind==='kitchen'
   const joinery=cook?grain('#8a5a36'):cream,sill=cook?joinery:trim,brass=cook?grain('#5d3b25'):honey
   landscape(p,0,3.02,.106,4.05,2.18,true,cook)
@@ -401,6 +392,41 @@ function nightstand(){
   }
   plant(-4.469,1.67,3.03,.43,'#f8e4b8')
 }
+// A large flat screen on a white stand with three drawers.
+function television(){
+  const p=group(scene,TV.x,0,TV.z)
+  p.rotation.y=-PI/2
+  shadow(p,0,.009,0,2.8,1.4,.5)
+  const white='#fbf8f1',black='#22272c'
+  for(const x of [-.98,.98])for(const z of [-.27,.27])cyl(p,wood,x,.078,z,.048,.156,.032)
+  box(p,white,0,.37,0,2.12,.44,.7,.03)
+  box(p,white,0,.62,0,2.24,.075,.78,.028)
+  for(const x of [-.69,0,.69]){
+    box(p,'#cfc6b4',x,.37,.347,.66,.36,.014,.006)
+    box(p,'#ffffff',x,.37,.362,.625,.325,.032,.012)
+    box(p,'#e6ae3c',x,.46,.388,.22,.032,.026,.01)
+  }
+  box(p,black,0,.678,-.06,.72,.038,.34,.012)
+  box(p,black,0,.77,-.11,.15,.17,.07,.02)
+  box(p,black,0,1.45,-.08,2.08,1.21,.08,.03)
+  // The dark glass with two slanting reflections.
+  const glass=texture(512,292,(c,w,h)=>{
+    const dusk=c.createLinearGradient(0,0,w,h)
+    dusk.addColorStop(0,'#3d5263');dusk.addColorStop(1,'#141b23')
+    c.fillStyle=dusk;c.fillRect(0,0,w,h)
+    c.fillStyle='#ffffff1c'
+    for(const [x,wide] of [[120,78],[235,26]]){
+      c.beginPath();c.moveTo(x,0);c.lineTo(x+wide,0);c.lineTo(x+wide-130,h);c.lineTo(x-130,h);c.fill()
+    }
+  })
+  plane(p,glass,0,1.46,-.037,1.98,1.11,true)
+  ball(p,'#e0584a',0,.875,-.035,.012)
+  // The camera looks at its back: the housing, the vents, the cable down into the drawers.
+  box(p,'#3b444d',0,1.32,-.135,1.5,.74,.045,.02)
+  for(let i=0;i<5;i++)box(p,black,0,1.55-i*.065,-.16,.72,.022,.008,.003)
+  cyl(p,black,0,.82,-.17,.016,.36)
+  box(p,'#e9e3d6',0,.37,-.353,1.98,.34,.012,.004)
+}
 function scatter(){
   for(const {key,i,x,y,z,angle,r,height,scale,place,dest} of layout()){
     const p=group(scene,x,y,z)
@@ -443,16 +469,21 @@ export function createRoom(kind){
   items=[];slots=[];jobs=[];props=[];doors=[];plants=[];lighting={}
   windowWall=group(scene,left,0,.05)
   windowWall.rotation.y=PI/2
-  building(kind,kind==='garage'||kind==='outside'?{x:7,z:5}:{x:5.3,z:4.4})
-  if(kind!=='garage'&&kind!=='outside')decorate(kind)
-  if(kind==='outside'){
+  // The bathroom, the stable and the poultry house have their own floors and walls.
+  if(kind!=='bath'&&kind!=='stable'&&kind!=='poultry')building(kind,kind==='garage'||kind==='outside'?{x:7,z:5}:{x:5.3,z:4.4})
+  if(kind==='living'||kind==='kitchen')decorate(kind)
+  if(kind==='poultry'){
+    buildPoultry({scene,items,slots,jobs,props,doors,lighting,zone,stain,landscape})
+  }else if(kind==='stable'){
+    buildStable({scene,items,slots,jobs,props,doors,lighting,zone,stain,landscape})
+  }else if(kind==='outside'){
     buildOutside({scene,items,slots,jobs,props,doors,plants,lighting,zone,stain})
   }else if(kind==='garage'){
     buildGarage({scene,items,slots,jobs,props,doors,lighting,zone,stain,landscape})
   }else if(kind==='bath'){
-    buildBathroom({scene,items,slots,props,doors,lighting,zone,stain})
+    buildBathroom({scene,items,slots,jobs,props,doors,lighting,zone,landscape})
   }else if(kind==='kitchen'){
-    buildKitchen({scene,items,slots,props,doors,lighting,zone,stain})
+    buildKitchen({scene,items,slots,jobs,props,doors,lighting,zone,stain})
     for(let [x,y] of [[-.837,3.549],[.795,2.511]])stain(2,windowWall,x,y,.23,.947,true)
     jobs.push(floorGrime(scene))
   }else{
@@ -460,6 +491,7 @@ export function createRoom(kind){
     zone(scene,'desk',-1.411,.856,.344,1.484,.36,2.35)
     zone(scene,'globe',-2.858,3.934,-3.791,2.1,.855,.97)
     nightstand()
+    television()
     scatter()
     for(let [x,z] of floorSpots)
       stain(1,scene,x,.011,z,1.003)

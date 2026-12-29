@@ -242,7 +242,7 @@ def play(page):
             assert page.is_visible("#cursor") or (count==79 and page.is_visible("dialog[open]"))
             assert not page.is_visible("#hint")
     page.wait_for_selector("dialog[open]",timeout=3500)
-    assert '+00:35' in page.inner_text('dialog')
+    assert '+00:10' in page.inner_text('dialog')
     page.click("#cancel")
     page.reload()
     page.locator("#house").click()
@@ -309,8 +309,8 @@ def small(page):
 if __name__ == '__main__':
     with sync_playwright() as p:
         browser=p.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader"])
-        play(browser.new_page(viewport={"width":1360,"height":852}))
-        touch(browser.new_page(viewport={"width":390,"height":844},has_touch=True))
-        small(browser.new_page(viewport={"width":360,"height":512}))
+        play(browser.new_page(locale='ru-RU',viewport={"width":1360,"height":852}))
+        touch(browser.new_page(locale='ru-RU',viewport={"width":390,"height":844},has_touch=True))
+        small(browser.new_page(locale='ru-RU',viewport={"width":360,"height":512}))
         browser.close()
 

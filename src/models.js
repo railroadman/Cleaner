@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tr} from './i18n.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export const scene=new T.Scene(), PI=Math.PI, cream='#fff3d6', honey='#d69156', dark='#503836', mint='#36ada4'
@@ -68,7 +69,7 @@ export function label(p,text,x,y,z,w,h,bg='#ffefcb',ink=dark){
   const map=texture(384,128,c=>{
     c.fillStyle=bg;c.beginPath();c.roundRect(0,0,384,128,48);c.fill()
     c.fillStyle=ink;c.font='bold 75px Segoe UI, sans-serif';c.textAlign='center';c.textBaseline='middle'
-    c.fillText(text,192,60,354)
+    c.fillText(tr(text),192,60,354)
   })
   const sign=plane(p,map,x,y,z,w,h)
   sign.userData.text=text
@@ -253,7 +254,7 @@ function boardGame(p,color,i){
     c.fillStyle=color;c.fillRect(0,0,w,h)
     c.strokeStyle=cream;c.lineWidth=10;c.strokeRect(12,12,488,328)
     c.font='900 80px Segoe UI';c.fillStyle=cream;c.textAlign='center'
-    c.fillText(title,256,107,449)
+    c.fillText(tr(title),256,107,449)
     for(let n=0;n<3;n++){
       c.save();c.translate(116+n*140,221);c.rotate(n*.34-.32)
       c.fillStyle=n===1?'#ffcb4c':cream;c.beginPath()

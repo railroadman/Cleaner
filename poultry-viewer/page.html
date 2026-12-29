@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Птицы · 3D</title>
+<style>
+body{height:100dvh;margin:0;font:16px "Segoe UI",system-ui,sans-serif;color:#503836;background:radial-gradient(ellipse at 50% 35%,#fffaeb 10%,#f6edd9 65%,#eadcc2);overflow:hidden;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+header{position:fixed;inset:clamp(14px,2.4vw,40px) clamp(14px,2.4vw,40px) auto;pointer-events:none}
+h1{font-size:30px;letter-spacing:-1px;line-height:1;margin:0 0 8px}
+p{margin:0;font-size:14px}
+nav{position:fixed;inset:auto 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:14px 14px calc(18px + env(safe-area-inset-bottom));pointer-events:none}
+button{font:600 16px "Segoe UI",system-ui,sans-serif;color:inherit;min-height:48px;padding:0 16px;border:1px solid #46331912;border-radius:16px;background:#fffaf0;box-shadow:0 3px 5px #4b3b1c08,0 11px 28px #735b3212;cursor:pointer;pointer-events:auto;touch-action:manipulation;transition:transform .16s}
+@media(hover:hover){button:hover{background:#e4f1e9}}
+button:active{transform:scale(.95)}
+</style>
+</head>
+<body>
+<canvas aria-label="Куры, гуси и индейки" tabindex="0"></canvas>
+<header>
+<h1>Птицы</h1>
+<p>Потяните, чтобы повернуть. Колёсико или два пальца меняют масштаб.</p>
+</header>
+<nav aria-label="Что делают птицы">
+<button data-do="walk">Идти</button>
+<button data-do="perch">На жердь и обратно</button>
+<button data-do="idle">Стоять</button>
+<button data-do="sit">Сесть</button>
+<button data-do="rise">Встать</button>
+<button data-do="swim">Плыть</button>
+<button data-do="dip">Клюв вниз</button>
+<button data-do="peck">Клевать</button>
+<button data-do="look">Оглядеться</button>
+<button data-do="flap">Крылья</button>
+<button data-do="shake">Отряхнуться</button>
+</nav>
+<!--viewer-->
+</body></html>

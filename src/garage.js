@@ -1,5 +1,6 @@
 // The garage in the yard: storage, the starting mess and the fixed seat of every thing.
 import * as T from 'three'
+import {tr} from './i18n.js'
 import {group,box,cyl,ball,ring,label,shadow,plane,texture,dial,paint,types,add,cream,PI} from './models.js'
 import {bake} from './yard.js'
 import {buildCar,inCar} from './car.js'
@@ -89,19 +90,64 @@ export function garagePose(it){
   return 0
 }
 
+// The picture on a shelf shows in colour what belongs there.
 function canvasPlate(p,draw,x,y,z,w,h){
-  return plane(p,texture(128,96,c=>{
-    c.fillStyle='#fff6e0';c.beginPath();c.roundRect(0,0,128,96,20);c.fill()
-    c.fillStyle=c.strokeStyle='#4b5531';c.lineWidth=9;c.lineCap=c.lineJoin='round'
-    c.beginPath();draw(c)
+  return plane(p,texture(160,128,c=>{
+    c.fillStyle='#4b5531';c.beginPath();c.roundRect(0,0,160,128,22);c.fill()
+    c.fillStyle='#fff6e0';c.beginPath();c.roundRect(5,5,150,118,18);c.fill()
+    c.lineCap=c.lineJoin='round'
+    draw(c)
   }),x,y,z,w,h)
 }
+const block=(c,color,x,y,w,h,r=4)=>{c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+const disc=(c,color,x,y,r)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,PI*2);c.fill()}
+const path=(c,color,points,width)=>{
+  c.beginPath()
+  points.forEach(([x,y],i)=>c[i?'lineTo':'moveTo'](x,y))
+  if(width){c.strokeStyle=color;c.lineWidth=width;c.stroke()}else{c.fillStyle=color;c.fill()}
+}
 const pictograms={
-  'g-power':c=>{c.moveTo(70,12);c.lineTo(42,52);c.lineTo(64,52);c.lineTo(54,86);c.lineTo(90,38);c.lineTo(66,38);c.closePath();c.fill()},
-  'g-battery':c=>{c.strokeRect(30,30,62,40);c.fillRect(94,42,10,16);c.fillRect(40,40,18,20);c.fillRect(64,40,18,20)},
-  'g-fluid':c=>{c.moveTo(64,10);c.bezierCurveTo(98,54,96,84,64,84);c.bezierCurveTo(32,84,30,54,64,10);c.fill()},
-  'g-part':c=>{for(let k=0;k<8;k++){const a=k*PI/4;c.moveTo(64,48);c.lineTo(64+34*Math.cos(a),48+34*Math.sin(a))}c.stroke();c.beginPath();c.arc(64,48,21,0,PI*2);c.fill()},
-  'g-heavy':c=>{c.arc(64,28,12,0,PI*2);c.stroke();c.beginPath();c.moveTo(46,40);c.lineTo(82,40);c.lineTo(98,82);c.lineTo(30,82);c.closePath();c.fill()}
+  // A cordless drill.
+  'g-power':c=>{
+    path(c,'#353f49',[[52,62],[84,62],[72,100],[40,100]])
+    block(c,'#ee8a38',24,28,88,40,16);block(c,'#353f49',110,35,16,26);block(c,'#8fa1ac',125,44,24,8,2)
+    block(c,'#4f9d63',30,94,50,21,7)
+  },
+  // Drill bits standing in their box.
+  'g-bits':c=>{
+    for(const [x,top] of [[44,34],[80,16],[116,26]]){
+      block(c,'#8fa1ac',x-9,top+12,18,80-top,2);path(c,'#8fa1ac',[[x-9,top+13],[x,top],[x+9,top+13]])
+      for(let y=top+20;y<80;y+=13)path(c,'#353f49',[[x-7,y+7],[x+7,y-3]],4)
+    }
+    block(c,'#e05546',20,82,120,32,8)
+  },
+  // Oil and washer fluid.
+  'g-fluid':c=>{
+    block(c,'#d9a443',24,42,56,72,10);block(c,'#d9a443',28,30,26,18);block(c,'#2b3138',58,27,17,17)
+    block(c,'#f7f4ec',34,66,36,28)
+    block(c,'#3f7fc4',92,52,46,62,14);block(c,'#3f7fc4',106,34,18,22);block(c,'#f2bb35',104,24,22,13)
+    disc(c,'#bfe6ff',115,88,11);path(c,'#bfe6ff',[[105,84],[115,66],[125,84]])
+  },
+  // An air filter and a spark plug.
+  'g-part':c=>{
+    block(c,'#ee8a38',16,60,86,50,8)
+    for(let x=27;x<95;x+=12)path(c,'#f3e3b3',[[x,69],[x,101]],6)
+    block(c,'#8fa1ac',126,14,8,14,2);block(c,'#f7f4ec',119,26,22,40);path(c,'#8fa1ac',[[119,27],[141,27],[141,66],[119,66]],2)
+    block(c,'#8fa1ac',112,64,36,19);block(c,'#353f49',120,82,20,26,2);block(c,'#8fa1ac',127,107,6,9,1)
+  },
+  // A car battery with its plus and minus.
+  'g-battery':c=>{
+    block(c,'#e05546',36,22,28,18);block(c,'#3f7fc4',96,22,28,18)
+    block(c,'#353f49',20,42,120,70,10);block(c,'#2b3138',16,36,128,15)
+    block(c,'#f2bb35',32,62,96,38,7)
+    path(c,'#2b3138',[[44,81],[66,81]],8);path(c,'#2b3138',[[55,70],[55,92]],8);path(c,'#2b3138',[[94,81],[116,81]],8)
+  },
+  // A jack and a spare wheel.
+  'g-tyrekit':c=>{
+    path(c,'#e05546',[[14,76],[46,42],[78,76],[46,106],[14,76]],11)
+    block(c,'#353f49',14,104,66,12);block(c,'#353f49',28,28,36,12);path(c,'#8fa1ac',[[10,76],[84,76]],6)
+    disc(c,'#2b3138',116,78,35);disc(c,'#c3d0d8',116,78,18);disc(c,'#8fa1ac',116,78,6)
+  }
 }
 
 function storage(ctx){
@@ -242,17 +288,19 @@ function storage(ctx){
   for(const x of [.84,4.18])for(const z of [.06,.86])box(fixed,dark,x,2.18,z,.07,4.36,.07,.012)
   for(const y of [.3,1.1,1.9,2.7,3.5,4.35])box(fixed,oak,2.51,y-.035,.46,3.4,.07,.9,.012)
   shadow(side,2.6,.008,.6,4,1.9)
-  for(const [key,y] of [['g-power',3.5],['g-battery',2.7],['g-fluid',1.9],['g-part',1.1],['g-heavy',.3]]){
-    bay(side,key,2.6,y+.36,.55,3.1,.68,.68,y-.09)
-    canvasPlate(side,pictograms[key],3.98,y-.04,.93,.24,.18)
+  // The far end of every shelf is kept for its picture.
+  for(const [key,y] of [['g-power',3.5],['g-bits',2.7],['g-fluid',1.9],['g-part',1.1],['g-battery',.3]]){
+    bay(side,key,2.35,y+.36,.55,2.6,.68,.68,y-.09)
+    canvasPlate(side,pictograms[key],3.91,y+.27,.93,.52,.42)
   }
   // Wheels on two rails, with a shelf for their gear above.
   for(const x of [-2.2,.6])box(fixed,dark,x,1.45,.08,.08,2.9,.1,.012)
   for(const y of [.33,1.33])for(const z of [.12,.48])box(fixed,dark,-.8,y,z,2.86,.07,.07,.012)
-  box(fixed,oak,-.8,2.765,.34,2.86,.07,.66,.012)
+  box(fixed,oak,-.8,2.765,.34,3.1,.07,.66,.012)
   shadow(side,-.8,.008,.4,3.6,1.4)
   bay(side,'g-wheel',-.8,1.3,.3,2.8,1.9,.5,.2)
-  bay(side,'g-tyrekit',-.8,3.15,.35,2.6,.7,.55,2.7)
+  bay(side,'g-tyrekit',-.8,3.15,.35,3,.7,.55,2.7)
+  canvasPlate(side,pictograms['g-tyrekit'],-.8,2.48,.68,.52,.4)
   // Workwear: hooks, a top shelf for the cap and a low stand for the boots.
   // The board stands clear of the wall panelling.
   box(fixed,'#c9a56f',-3.6,2.05,.16,2.2,2.65,.05,.02)
@@ -275,7 +323,7 @@ function decorations(still,rear,fixed,side){
     c.fillStyle='#fff3d6';c.fillRect(0,0,192,256)
     c.fillStyle='#e9a15f';c.fillRect(14,14,164,104)
     c.fillStyle='#6fb394';c.beginPath();c.ellipse(96,118,100,46,0,PI,PI*2);c.fill()
-    c.fillStyle='#d9503f';c.font='bold 30px Segoe UI';c.textAlign='center';c.fillText('МАЙ',96,152)
+    c.fillStyle='#d9503f';c.font='bold 30px Segoe UI';c.textAlign='center';c.fillText(tr('МАЙ'),96,152,150)
     c.fillStyle='#5a4a3a'
     for(let i=0;i<28;i++)c.fillRect(24+(i%7)*23,170+Math.floor(i/7)*20,11,11)
   }),5.25,3.45,.015,.6,.8)
@@ -336,6 +384,25 @@ function specks(c,rand,n,colors,min,max,spread=110){
   }
 }
 export const dirtLooks={
+  scum(c,rand){
+    specks(c,rand,16,['#4f7a3a99','#6f8f4a88'],14,32,72)
+    specks(c,rand,36,['#35562a','#8aa858cc'],3,11,88)
+  },
+  // A chain of webbed prints from one end to the other.
+  tracks(c){
+    c.fillStyle='#6d5236b0'
+    for(let i=0;i<5;i++){
+      c.save();c.translate(i%2?166:90,226-i*49);c.rotate(i%2?.2:-.2)
+      c.scale(1.5,.5)
+      c.beginPath();c.moveTo(0,28);c.lineTo(-22,-24);c.lineTo(-9,-14);c.lineTo(0,-32);c.lineTo(9,-14);c.lineTo(22,-24);c.closePath();c.fill()
+      c.restore()
+    }
+  },
+  droppings(c,rand){
+    specks(c,rand,16,['#8a6a4299','#6d513699'],12,30,70)
+    specks(c,rand,30,['#f4efe2dd','#e8e0cc'],4,13,84)
+    specks(c,rand,14,['#57402a'],3,9,74)
+  },
   tyre(c){
     c.fillStyle='#3b352f8c'
     for(const x of [62,160])for(let y=8;y<248;y+=20){
@@ -417,6 +484,97 @@ export const dirtLooks={
       const x=40+rand()*176,y=40+rand()*176,r=7+rand()*15
       oval(c,x,y,r,r*.82,'#2c241ee6');oval(c,x-r*.3,y-r*.3,r*.22,r*.16,'#b9a98ab0')
     }
+  },
+  // Muddy horseshoes, left and right in turn, going up.
+  hoof(c,rand){
+    c.lineCap='round'
+    specks(c,rand,34,['#6b4427b0','#8a5c37a0'],2,7,118)
+    for(const [x,y,t] of [[88,214,-.12],[168,154,.1],[88,96,-.05],[166,38,.14]]){
+      c.save();c.translate(x,y);c.rotate(t)
+      oval(c,0,0,37,35,'#8a5c3780')
+      c.strokeStyle='#4f2f18';c.lineWidth=14
+      c.beginPath();c.moveTo(-15,25);c.bezierCurveTo(-34,-6,-22,-27,0,-27);c.bezierCurveTo(22,-27,34,-6,15,25);c.stroke()
+      oval(c,0,7,6,11,'#4f2f18c0')
+      c.restore()
+    }
+  },
+  // Trodden straw with dust and lumps of earth in it.
+  straw(c,rand){
+    oval(c,128,130,104,76,'#6b533a58');oval(c,122,128,70,50,'#6b533a60')
+    c.lineCap='round'
+    for(let i=0;i<120;i++){
+      const a=rand()*PI*2,r=Math.sqrt(rand())*88,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r*.78,t=rand()*PI,l=13+rand()*17
+      const dx=Math.cos(t)*l,dy=Math.sin(t)*l
+      for(const [color,w,s] of [['#6d4513b0',8,2.5],[['#f2cf62','#d9a336','#fbe48e','#b97f25'][i%4],4.5,0]]){
+        c.strokeStyle=color;c.lineWidth=w
+        c.beginPath();c.moveTo(x-dx+s,y-dy+s);c.quadraticCurveTo(x+dy*.2+s,y-dx*.2+s,x+dx+s,y+dy+s);c.stroke()
+      }
+    }
+    specks(c,rand,16,['#5a3a20e0'],4,9,84)
+  },
+  // Mud splashed on boards and running down.
+  damp(c,rand){
+    const mud='#5b3a20e0'
+    oval(c,120,112,56,42,mud,-.2);oval(c,166,96,30,24,mud);oval(c,80,134,28,20,mud)
+    for(let i=0;i<30;i++){
+      const a=rand()*PI*2,r=62+rand()*52,s=3+rand()*9
+      oval(c,124+Math.cos(a)*r,112+Math.sin(a)*r*.82,s*1.3,s,mud,a)
+    }
+    c.lineCap='round';c.strokeStyle=mud
+    for(const [x,y,l,w] of [[92,140,62,9],[122,146,92,12],[150,130,58,8],[174,110,74,9]]){
+      c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(x,y+l);c.stroke()
+      oval(c,x,y+l,w*.75,w,mud)
+    }
+    oval(c,108,98,20,11,'#a8764a90',-.3);oval(c,164,88,10,6,'#a8764a90')
+  },
+  // A wet dirty floor: puddles, smears and trodden bits.
+  muck(c,rand){
+    for(let i=0;i<16;i++)oval(c,128+(rand()-.5)*150,128+(rand()-.5)*150,26+rand()*24,18+rand()*18,'#7a5128a0',rand()*3)
+    for(let i=0;i<9;i++){
+      const x=50+rand()*156,y=50+rand()*156,w=13+rand()*14
+      oval(c,x,y,w,w*.65,'#54361ce0',rand()*3);oval(c,x-w*.25,y-w*.2,w*.4,w*.14,'#c9a27890',-.4)
+    }
+    specks(c,rand,60,['#54361cd0','#7a5128d0','#d9a336d0'],1.5,5,120)
+  },
+  // Dust over a name plate, splashed with mud.
+  grime(c,rand){
+    for(let i=0;i<12;i++)oval(c,128+(rand()-.5)*110,128+(rand()-.5)*110,30+rand()*26,24+rand()*20,'#8a765c4a',rand()*3)
+    const mud='#5b3a20d8'
+    for(const [x,y,w,h] of [[84,92,30,21],[166,172,40,27],[182,84,17,13],[78,176,19,15]]){
+      oval(c,x,y,w,h,mud,-.3)
+      for(let i=0;i<9;i++){
+        const a=rand()*PI*2,r=w*(1.1+rand()*.7),s=2.5+rand()*5
+        oval(c,x+Math.cos(a)*r,y+Math.sin(a)*r*.85,s*1.3,s,mud,a)
+      }
+      oval(c,x-w*.2,y-h*.3,w*.35,h*.2,'#a8764a90',-.3)
+    }
+    c.lineCap='round';c.strokeStyle=mud
+    for(const [x,y,l] of [[90,104,40],[158,186,44],[180,184,30]]){
+      c.lineWidth=9;c.beginPath();c.moveTo(x,y);c.lineTo(x,y+l);c.stroke()
+    }
+  },
+  // A web spun into the top right corner, with its spider.
+  cobweb(c){
+    const at=(k,r)=>[250-r*Math.cos(k*PI/12),6+r*Math.sin(k*PI/12)]
+    const far=[236,214,238,204,232,212,238]
+    c.beginPath();c.moveTo(250,6);far.forEach((r,k)=>c.lineTo(...at(k,r)));c.closePath()
+    c.fillStyle='#4f5a6399';c.fill()
+    for(const [color,w] of [['#4b4a5266',8],['#ffffff',3.6]]){
+      c.strokeStyle=color;c.lineWidth=w
+      far.forEach((r,k)=>{c.beginPath();c.moveTo(250,6);c.lineTo(...at(k,r));c.stroke()})
+      for(const part of [.2,.37,.55,.74,.92]){
+        c.beginPath()
+        far.forEach((r,k)=>k?c.quadraticCurveTo(...at(k-.5,part*(r+far[k-1])*.44),...at(k,part*r)):c.moveTo(...at(0,part*r)))
+        c.stroke()
+      }
+    }
+    c.strokeStyle='#ffffff';c.lineWidth=3;c.beginPath();c.moveTo(...at(3,150));c.lineTo(144,196);c.stroke()
+    c.strokeStyle='#2c2430';c.lineWidth=4.5
+    for(const s of [-1,1])for(const [y,h] of [[-10,-16],[-3,-5],[4,8],[10,20]]){
+      c.beginPath();c.moveTo(144+s*8,204+y*.6);c.lineTo(144+s*25,200+y+h*.3);c.lineTo(144+s*31,208+y+h*.7);c.stroke()
+    }
+    oval(c,144,206,16,18,'#2c2430');oval(c,144,188,9,8,'#2c2430')
+    oval(c,140,187,3,3,'#fff');oval(c,148,187,3,3,'#fff')
   }
 }
 
@@ -450,7 +608,7 @@ function mess(ctx,car){
   stain(2,scene,-.45,1.162,-4.32,.75,false,{name:'Пятно на верстаке',look:'coffee',group:'Протереть окно и верстак'})
 
   // The car is washed by hand: each part takes the sponge, then the washer.
-  const leaves=plane(car.car,texture(256,256,c=>dirtLooks.leaves(c,Math.random)),0,1.093,.78,1.3,.36)
+  const leaves=plane(car.car,texture(256,256,c=>dirtLooks.leaves(c,Math.random)),0,1.048,1,1.3,.36)
   leaves.rotation.x=-PI/2;leaves.renderOrder=2;leaves.raycast=()=>{}
   car.parts.forEach(([name,key],part)=>{
     const job={p:car.anchors[key],tool:6,name,group:'Помыть машину',steps:[6,8],step:0,part}
@@ -479,7 +637,7 @@ function scatter(ctx,car){
   }
   // On the car.
   car.car.updateMatrixWorld(true)
-  for(const [key,i,x,y,z] of [['g-cloth',0,-.3,1.045,1.4],['g-scrub',0,.25,1.725,-.45]])
+  for(const [key,i,x,y,z] of [['g-cloth',0,-.3,1,1.45],['g-scrub',0,.25,1.54,-.45]])
     put(all.find(o=>o.key===key&&o.i===i),'car',car.car.localToWorld(new T.Vector3(x,y,z)))
   const free=()=>all.filter(o=>!o.place)
   // Small things on the bench.
@@ -487,9 +645,9 @@ function scatter(ctx,car){
   for(const x of [-3.55,-2.95,-2.25,-1.25,-.95,.02,.62,1])
     put(take(small),'counter',new T.Vector3(x,1.163,-4.12),.86)
   // Things that can stand, at the front edge of a shelf that is not theirs.
-  const standing=['g-power','g-battery','g-fluid','g-part','g-care','g-scrub','g-supply']
+  const standing=['g-power','g-bits','g-battery','g-fluid','g-part','g-care','g-scrub','g-supply']
   const pool=free().filter(o=>standing.includes(o.key))
-  const open=slots.filter(s=>['g-power','g-battery','g-fluid','g-part','g-heavy','g-care','g-scrub','g-tyrekit'].includes(s.key))
+  const open=slots.filter(s=>['g-power','g-bits','g-fluid','g-part','g-battery','g-care','g-scrub','g-tyrekit'].includes(s.key))
   open.forEach((slot,n)=>{
     slot.p.updateWorldMatrix(true,false)
     const left=slot.p.getWorldQuaternion(new T.Quaternion()).y

@@ -33,8 +33,20 @@ export const crumbs=[[.372,.215],[1.239,1.397],[-1.605,1.792]]
 const obstacles=[...floorSpots,...crumbs]
 export const floorY=(x,z)=>x>=-2.89&&x<=1.974&&z>=-1.39&&z<=2.492?.057:.003
 
+// The television stands on its drawers by the open side of the room, its screen facing the sofa (-x):
+// `w` runs along z, `d` along x.
+export const TV={x:4.8,z:.1,w:2.2,d:.78,tall:2}
+// Is a thing of radius `r` there inside the stand, or out of sight behind the screen?
+export function byTv(x,z,r){
+  const back=TV.x-x
+  if(Math.abs(back)<TV.d/2+r&&Math.abs(z-TV.z)<TV.w/2+r)return true
+  // Behind the screen, is its line of sight blocked by the screen's width?
+  return back>0&&back<1.5&&Math.abs(z+1.263*back-TV.z)<TV.w/2+r*.15
+}
+
 // Furniture bounds and dirt decals are shared by generation and manual drops.
 export function fits(x,z,r){
+  if(byTv(x,z,r))return false
   if(x-r< -5.15||x+r>5.21||z-r< -3.05||z+r>4.32)return false
   if(x-r< -3.06&&z-r<2.56)return false
   if(x-r< -3.68&&z+r>2.49)return false

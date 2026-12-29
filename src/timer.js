@@ -1,17 +1,20 @@
 // Count active play time, excluding hidden tabs and time between visits.
+import {addRun,keepOldRecord,recordKey} from './history.js'
 const timer=document.querySelector('#timer')
 const display=document.querySelector('#elapsed')
 const limit=document.querySelector('#limit')
 const caption=document.querySelector('#timerTitle')
-let recordKey,limitKey,bound=false,active=false
-const searchFee=30000,mistakeFee=7000,penalty=document.querySelector('#penalty')
+let bestKey,limitKey,bound=false,active=false
+const searchFee=10000,mistakeFee=2000,penalty=document.querySelector('#penalty')
 const mistakesLabel=document.querySelector('#mistakes')
 let searches=0,mistakes=0
 const fees=()=>searches*searchFee+mistakes*mistakeFee
 let accumulated=0,startedAt=null,phase='ready',best=0,eligible=true,record=false
+// When the clock stopped, and whether that run is already listed.
+let place,at=0,logged=false
 const elapsed=()=>accumulated+(startedAt===null?0:performance.now()-startedAt)
 
-function format(ms){
+export function format(ms){
   const seconds=Math.floor(ms/1000)
   return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
@@ -36,9 +39,10 @@ export function suspendTimer(){
 }
 export function setupTimer(saved,partial,save,signal,room){
   active=true
-  recordKey={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.85',bath:'cleaner.best.bath.70',garage:'cleaner.best.garage.120',outside:'cleaner.best.outside.46'}[room]
+  place=room
+  bestKey=recordKey(room)
   limitKey=room==='living'?'cleaner.limit':'cleaner.limit.'+room
-  searches=0;mistakes=0;phase='ready';startedAt=null;accumulated=0;best=0;record=false
+  searches=0;mistakes=0;phase='ready';startedAt=null;accumulated=0;best=0;record=false;at=0;logged=false
   limit.value='0'
   if(saved){
     accumulated=saved.ms
@@ -47,9 +51,11 @@ export function setupTimer(saved,partial,save,signal,room){
     record=saved.record
     searches=saved.searches||0
     mistakes=saved.mistakes||0
+    at=saved.at||0
+    logged=!!saved.logged
   }else eligible=!partial
   try{
-    best=Number(localStorage.getItem(recordKey))||0
+    best=Number(localStorage.getItem(bestKey))||0
     limit.value=localStorage.getItem(limitKey)||'0'
   }catch{}
   if(phase==='running'&&!document.hidden)startedAt=performance.now()
@@ -104,23 +110,31 @@ export function finishTimer(){
   accumulated=elapsed()
   startedAt=null
   phase='done'
+  at=Date.now()
+  keepOldRecord(place,best)
   if(eligible&&accumulated>0&&(!best||accumulated<best)){
     best=accumulated
     record=true
-    try{localStorage.setItem(recordKey,String(best))}catch{}
+    try{localStorage.setItem(bestKey,String(best))}catch{}
   }
   update()
 }
+// Lists the run once the whole room is done, dated by the moment its clock stopped.
+export function logRun(){
+  if(phase!=='done'||!eligible||!at||logged)return false
+  logged=true
+  addRun(place,{at,ms:accumulated,mistakes,searches})
+  return true
+}
 export function saveTimer(){
-  return {ms:elapsed(),phase,eligible,record,searches,mistakes}
+  return {ms:elapsed(),phase,eligible,record,searches,mistakes,at,logged}
 }
 export function timerSummary(){
   const goal=Number(limit.value)*60000
-  const notes=[]
-  if(goal)notes.push(accumulated<=goal?'В срок':'Время вышло')
-  if(fees())notes.push('Штраф +'+format(fees()))
-  if(mistakes)notes.push('Ошибок '+mistakes)
-  if(record)notes.push('Новый рекорд!')
-  else if(best)notes.push('Рекорд '+format(best))
-  return {time:format(accumulated),note:notes.join(' · ')}
+  const badge=[]
+  if(goal)badge.push(accumulated<=goal?'В срок':'Время вышло')
+  if(record)badge.push('Новый рекорд!')
+  else if(best)badge.push('Рекорд '+format(best))
+  return {time:format(accumulated),badge:badge.join(' · '),
+    penalty:fees()?'Штраф +'+format(fees()):'',mistakes:mistakes?'Ошибок '+mistakes:''}
 }
