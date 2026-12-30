@@ -141,6 +141,7 @@ export const icons={
   reset:icon('<path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6"/>'),
   plus:icon('<path d="M5 12h14m-7-7v14"/>'),
   minus:icon('<path d="M5 12h14"/>'),
+  camera:icon('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   fit:icon('<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2"/>'),
   left:icon('<path d="M7 5 2 10l5 5m-4-5h13a5 5 0 0 1 0 10h-3"/>'),
   right:icon('<path d="m17 5 5 5-5 5m4-5H8a5 5 0 0 0 0 10h3"/>')

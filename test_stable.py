@@ -57,6 +57,11 @@ def state(page):
 def ready(page):
     page.wait_for_selector('#loader',state='detached',timeout=60000)
 
+def unlock(page):
+    """The stable opens only while the rest of the home is tidy."""
+    page.evaluate("""for(const [key,n] of [['livingRoom.1',64],['kitchen.1',95],['bath.7',69],['garage.2',120],['outside.1',46]])
+        localStorage.setItem('cleaner.'+key,JSON.stringify({items:Array(n).fill(0),tasks:[true]}))""")
+
 def enter(page):
     page.evaluate("sessionStorage.setItem('cleaner.restart','stable')")
     page.reload()
@@ -199,7 +204,8 @@ def load(page):
 def share(page):
     """The percent of all 24 things and 32 tasks."""
     now=state(page)
-    done=sum(isinstance(it,int) for it in now['items'])+now['tasks'].count(True)
+    # `is True`: a horse that is out is saved as 1, which `count(True)` would take for a finished task.
+    done=sum(isinstance(it,int) for it in now['items'])+sum(task is True for task in now['tasks'])
     percent=page.inner_text('#percent')
     assert percent==f'{int(done*100/56+.5)}%' and (percent=='100%')==(done==56),(percent,done)
     return percent
@@ -242,19 +248,16 @@ def fresh(browser,errors,**options):
     page.on('console',lambda m:m.type=='error' and errors.append(m.text))
     page.goto(Path('index.html').resolve().as_uri())
     ready(page)
+    unlock(page)
     enter(page)
     return page
 
 def won(page):
-    """The window stands beside both horses, comes once, and a finished stable stays finished."""
+    """The window shows a snapshot of the stable, comes once, and a finished stable stays finished."""
     page.wait_for_selector('dialog[open]')
     assert 'Конюшня' in page.inner_text('dialog') and '24' in page.inner_text('dialog')
     page.wait_for_timeout(700)
-    box=page.locator('dialog').bounding_box()
-    # Where the horses stand, where they eat and drink, and the possum in its basket.
-    for at in (*INSIDE,(-5,1.5,-2.55),(-.65,1.5,-3.43),(7.12,.5,-.55)):
-        x,y=project(*at)
-        assert not (box['x']<=x<=box['x']+box['width'] and box['y']<=y<=box['y']+box['height']),(at,box)
+    assert page.is_visible('dialog.win figure canvas')
     timer=state(page)['timer']
     assert timer['phase']=='done' and timer['ms']>0 and load(page)==0,timer
     page.wait_for_timeout(5000)
@@ -345,12 +348,12 @@ def play(page):
     else:
         raise AssertionError('The bucket was not refused')
     assert state(page)['items'][13]==before[13] and state(page)['timer']['mistakes']==0
-    # A saddle on the arm of the other horse costs one mistake and seven seconds.
+    # A saddle on the arm of the other horse costs one mistake and five seconds.
     ms=state(page)['timer']['ms']
     drag(page,0,SADDLE[1],.3)
     after=state(page)
     assert after['items'][0]==before[0] and after['timer']['mistakes']==1,after['timer']
-    assert after['timer']['ms']-ms>=2000
+    assert after['timer']['ms']-ms>=5000
 
     # A press on the grey itself does the same. The walk waits while the player is in the menu.
     click(INSIDE[1])
@@ -785,6 +788,9 @@ def lobby(browser,errors):
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(Path('index.html').resolve().as_uri())
         ready(page)
+        unlock(page)
+        page.reload()
+        ready(page)
         def press(spot):
             """Press the middle of a building, which nothing may cover."""
             box=page.locator(spot).bounding_box()
@@ -792,7 +798,8 @@ def lobby(browser,errors):
             top=page.evaluate("([x,y])=>'#'+document.elementFromPoint(x,y)?.id",[x,y])
             assert top==spot,(w,h,spot,top)
             page.mouse.click(x,y)
-            page.wait_for_timeout(700)
+            # Not a fixed pause: the menu is still painting its pictures, and clouds fly late.
+            page.wait_for_function("!document.getAnimations().some(a=>a instanceof CSSTransition&&a.effect.target.closest('.roomCard'))")
             return [name for name in names if page.is_visible('#'+name)]
         # The spot lies over a building left of the cottage, not over a mere button.
         stable,cottage=[page.locator(spot).bounding_box() for spot in ('#stableSpot','#house')]

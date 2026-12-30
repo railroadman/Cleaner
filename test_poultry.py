@@ -477,7 +477,8 @@ def whole(page,eggs_first):
     assert zones(page)==[True]*4
     page.click('#cancel')
     page.wait_for_timeout(2500)
-    assert 'Готово' in page.inner_text('#poultry small')
+    # Its cloud stays shut while the rest of the home is not tidy, so the text is read unseen.
+    assert 'Готово' in page.text_content('#poultry small')
     # The game ends once.
     enter(page)
     page.wait_for_timeout(2500)
@@ -521,11 +522,12 @@ if __name__=='__main__':
         page=browser.new_page(locale='ru-RU',viewport={'width':1360,'height':852})
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
+        page.add_init_script("if(sessionStorage.getItem('test.fresh')){sessionStorage.removeItem('test.fresh');localStorage.clear()}")
         page.goto(Path('index.html').resolve().as_uri())
         ready(page)
 
         def fresh():
-            page.evaluate('localStorage.clear()')
+            page.evaluate("sessionStorage.setItem('test.fresh','1')")
             enter(page)
 
         for check in (views,yard,doors,eggs,hens,geese,turkeys):

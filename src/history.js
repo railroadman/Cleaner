@@ -1,7 +1,8 @@
-// The finished runs of every room, kept in the browser, and the tables that show them.
+// The finished runs of every room, kept in the browser, and the folder that shows them.
 const RECORDS={living:'cleaner.best.64',kitchen:'cleaner.best.kitchen.85',bath:'cleaner.best.bath.69',garage:'cleaner.best.garage.120',
   outside:'cleaner.best.outside.46',stable:'cleaner.best.stable.56',poultry:'cleaner.best.poultry.60'}
 export const recordKey=room=>RECORDS[room]
+export const searchFee=10000,mistakeFee=5000
 // The bathroom was built anew, so its runs start over.
 const key=room=>'cleaner.history.'+room+(room==='bath'?'.69':'')
 // The best time was kept alone, without a date, before the runs were listed.
@@ -44,29 +45,48 @@ export function listSaved(cards){
     }catch{}
   }
 }
-const dated=(at,locale)=>at?new Date(at).toLocaleString(locale,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—'
-// The fastest run comes first.
-export function runsHtml(room,format,locale){
-  const runs=readRuns(room).sort((a,b)=>a.ms-b.ms||b.at-a.at),record=oldRecord(room)
+const day=(at,locale)=>at?new Date(at).toLocaleDateString(locale,{day:'2-digit',month:'short'}):'—'
+const month=(at,locale)=>at?new Date(at).toLocaleDateString(locale,{month:'long'})+' '+new Date(at).getFullYear():''
+// The newest runs are on the first page; the record joins them however old it is.
+const SHOWN=4
+function pageHtml(room,number,format,locale,all){
+  const runs=readRuns(room.id).sort((a,b)=>b.at-a.at),record=oldRecord(room.id)
+  const best=runs.reduce((a,b)=>b.ms<a.ms?b:a,runs[0])
+  const shown=all?runs:runs.filter((run,i)=>i<SHOWN||run===best)
   // A record that is one of the listed runs is not told twice.
   const old=record&&!runs.some(run=>run.ms===record)?'<p class="old"><span>Прежний рекорд</span> <b>'+format(record)+'</b></p>':''
-  if(!runs.length)return old||'<p>Пока нет законченных уборок</p>'
-  const best=runs[0]
-  const rows=runs.map(run=>'<tr'+(run===best?' class="best"':'')+'>'+
-    '<td>'+dated(run.at,locale)+(run===best?' ★':'')+'</td><td>'+format(run.ms)+'</td>'+
-    '<td>'+(Number(run.mistakes)||0)+'</td><td>'+(Number(run.searches)||0)+'</td>'+
-    '<td>'+(run===best?'—':'+'+format(run.ms-best.ms))+'</td></tr>').join('')
-  return '<p class="totals"><span>Лучшее '+format(best.ms)+(best.at?' · '+dated(best.at,locale):'')+'</span><span>Уборок: '+runs.length+'</span>'+
-    '<span>Меньше всего ошибок: '+Math.min(...runs.map(run=>Number(run.mistakes)||0))+'</span></p>'+
-    '<table><thead><tr><th>Когда</th><th>Время</th><th>Ошибки</th><th>Поиски</th><th>До лучшего</th></tr></thead><tbody>'+rows+'</tbody></table>'+old
-}
-// Every room that was ever finished, with its best time; a tap opens its runs.
-export function boardHtml(rooms,format,locale){
-  const rows=rooms.map(({id,title})=>{
-    const runs=readRuns(id),ms=runs.length?Math.min(...runs.map(run=>run.ms)):oldRecord(id)
-    if(!ms)return ''
-    return '<details><summary><span>'+title+'</span><small>'+(runs.length?'Уборок: '+runs.length:'')+'</small><b>'+format(ms)+'</b></summary>'+
-      runsHtml(id,format,locale)+'</details>'
+  const time=best?.ms??record,photo=room.photo()
+  const rows=shown.map(run=>{
+    const fee=(Number(run.searches)||0)*searchFee+(Number(run.mistakes)||0)*mistakeFee
+    return '<tr'+(run===best?' class="best"':'')+'><td>'+day(run.at,locale)+'</td><td>'+format(run.ms)+'</td>'+
+      '<td>'+(Number(run.mistakes)||0)+'</td><td>'+(fee?'+'+format(fee):'—')+'</td>'+
+      '<td>'+(run===best?'<span class="cup">Рекорд</span>':'+'+format(run.ms-best.ms))+'</td></tr>'
   }).join('')
-  return rows||'<p>Пока нет законченных уборок</p>'
+  return '<p class="file">Личное дело / '+number+'</p><h3>'+room.title+'</h3>'+
+    (photo?'<figure><img src="'+photo+'" alt=""></figure>':'')+
+    '<p class="totals">'+(time?'<span>Лучшее время <b>'+format(time)+'</b></span>':'')+'<span>'+room.items+'</span></p>'+
+    (runs.length?'<table><thead><tr><th>Дата</th><th>Время</th><th>Ошибки</th><th>Штраф</th><th>Разница</th></tr></thead><tbody>'+rows+'</tbody></table>':
+      old?'':'<p>Пока нет законченных уборок</p>')+old+
+    '<div class="foot"><time>'+month(runs[0]?.at,locale)+'</time>'+(shown.length<runs.length?'<button class="more">Подробнее</button>':'')+'</div>'
+}
+// A tab for every room; without `open` the folder opens on the room cleaned last.
+export function showFolder(box,rooms,open,format,locale){
+  const number=i=>String(i+1).padStart(2,'0')
+  box.innerHTML='<div class="folder"><div class="sheet" role="tabpanel"></div><nav role="tablist">'+
+    rooms.map((room,i)=>'<button role="tab"><span>'+number(i)+'</span><span>'+room.title+'</span></button>').join('')+'</nav></div>'
+  const sheet=box.querySelector('.sheet'),tabs=[...box.querySelectorAll('[role=tab]')]
+  const turn=(i,all)=>{
+    tabs.forEach((tab,n)=>tab.setAttribute('aria-selected',n===i))
+    sheet.innerHTML=pageHtml(rooms[i],number(i),format,locale,all)
+    tabs[i].scrollIntoView({block:'nearest',inline:'nearest'})
+    const more=sheet.querySelector('.more')
+    if(more)more.onclick=()=>turn(i,true)
+  }
+  tabs.forEach((tab,i)=>tab.onclick=()=>turn(i))
+  let first=rooms.findIndex(room=>room.id===open)
+  if(first<0){
+    const last=rooms.map(room=>Math.max(0,...readRuns(room.id).map(run=>run.at)))
+    first=last.indexOf(Math.max(...last))
+  }
+  turn(first)
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {tr,startLanguage,lang} from './i18n.js'
-import {runsHtml,boardHtml,listSaved} from './history.js'
+import {showFolder,listSaved} from './history.js'
 import {scene,add,PI,types,setTime} from './models.js'
 import {icons,tools,grip,glove,gloveGrip} from './icons.js'
 import {RoomSound} from './sound.js'
@@ -53,7 +53,6 @@ const roomText={
 // What differs from place to place. `size` is half the floor; `tools` are indexes into the tool list.
 // `back` is the depth seen behind the floor, `tall` the height of the walls, `yaw` the side the camera looks from.
 // With `timeAll` the clock runs from the first task to the last one, not only while things are sorted.
-// With `aside` the last window stands beside the view.
 // With `guide` the labels that lead to dirt and name its tool are shown with hints off too.
 const ROOM={x:5.3,z:4.4}
 const rules={
@@ -65,11 +64,11 @@ const rules={
     sorting:bathSorting,floor:bathFloor,fits:bathFits,shelve:bathShelve,pose:bathPose,floorPercent:true,counter:true,timeAll:true,
     tasks:['Спустить воду','Вымыть ванну','Протереть зеркало','Вымыть раковину','Отполировать смесители','Высушить пол','Поставить стирку']},
   // No doors and no surface buttons; its cleaning tasks are listed by group.
-  outside:{size:{x:7,z:5},tools:[0,4],groups:outsideGroups,floor:outsideFloor,fits:outsideFits,shelve:outsideShelve,pose:outsidePose,tasks:[]},
+  outside:{size:{x:7,z:5},tools:[0,4],groups:outsideGroups,floor:outsideFloor,fits:outsideFits,shelve:outsideShelve,pose:outsidePose,tasks:[],photo:1.12},
   garage:{size:{x:7,z:5},tools:[0,5,7,8,6,2],gloves:true,groups:garageGroups,floor:garageFloor,fits:garageFits,shelve:garageShelve,pose:garagePose,rings:true,
     tasks:['Вымыть пол','Отмыть масло','Убрать мусор','Убрать пыль','Протереть окно и верстак','Помыть машину']},
   stable:{size:{x:7.8,z:5.2,back:4,tall:4},yaw:-.67,tools:[0,9,10,11,2],groups:stableGroups,floor:()=>0,fits:stableFits,shelve:stableShelve,pose:stablePose,
-    tasks:['Лошади','Убрать денники','Постелить солому','Вода и сено','Снять паутину','Проход и ворота','Таблички и доски'],timeAll:true,guide:true,aside:true},
+    tasks:['Лошади','Убрать денники','Постелить солому','Вода и сено','Снять паутину','Проход и ворота','Таблички и доски'],timeAll:true,guide:true},
   // Seen from the front: `front` keeps both side walls in the frame, `swing` limits the turn.
   poultry:{size:{x:7.5,z:4.5,back:4,tall:4.3},yaw:0,front:true,swing:[-.5,.5],tools:[0,12,13,10,11,14,15],groups:[],floor:()=>0,fits:poultryFits,
     // With `pairs` a tap on a thing that cannot go yet tells why.
@@ -80,7 +79,7 @@ const rules={
     // With `zones` the panel shows what is clean, with `edges` a thing carried to the edge steps the camera back,
     // and `last` is what the camera looks at when all is done.
     zones:true,edges:true,last:()=>lighting.poultry.trays(),
-    tasks:['Птицы','Яйца','Курятник','Гусятник','Индюшатник','Проход'],timeAll:true,guide:true,aside:true}
+    tasks:['Птицы','Яйца','Курятник','Гусятник','Индюшатник','Проход'],timeAll:true,guide:true,photo:1.04}
 }
 let alarm,current=null,rule=rules.living,kitchen=false,shelved=false,words=roomText.living,storageKey,groups,doorKey,initialized=false,winDelay
 const readout=$('#clockReadout')
@@ -339,7 +338,6 @@ function notice(message='',time=2000){
 }
 function dialog(title,body,ok,action,cancel='Отмена'){
   modal.className=''
-  modal.querySelectorAll(':scope>i').forEach(bit=>bit.remove())
   modal.querySelector('h2').textContent=title
   modal.querySelector('div').innerHTML=body
   $('#cancel').hidden=!action
@@ -350,10 +348,18 @@ function dialog(title,body,ok,action,cancel='Отмена'){
   $('#cancel').onclick=()=>modal.close()
   modal.showModal()
 }
-// The finished runs of this room. It may take the place of an open window: `back` brings that one back.
-function showRuns(back){
-  dialog('Мои уборки',runsHtml(current.id,format,lang),'Закрыть')
+// The folder of finished runs, with a tab for every room.
+function showStats(title,open){
+  dialog(title,'','Закрыть')
   modal.className='runs'
+  const rooms=cards.map(card=>({id:card.id,title:card.title,items:things(card),
+    // A room whose picture is not drawn yet has no photo.
+    photo:()=>card.painted?$('#'+card.id+' canvas').toDataURL():''}))
+  showFolder(modal.querySelector('div'),rooms,open,format,lang)
+}
+// The folder opens on this room. It may take the place of an open window: `back` brings that one back.
+function showRuns(back){
+  showStats('Мои уборки',current.id)
   if(back)modal.addEventListener('close',back,{once:true})
 }
 let resetting=false
@@ -843,7 +849,6 @@ function celebrate(){
   if(resetting)return
   // A dialog the player has open is not to be replaced.
   if(modal.open){modal.addEventListener('close',celebrate,{once:true});return}
-  if(rule.aside)fit()
   if(!rule.last){cheer();return}
   winDelay=setTimeout(()=>{
     focus(rule.last())
@@ -854,22 +859,34 @@ function cheer(){
   if(resetting)return
   if(modal.open){modal.addEventListener('close',cheer,{once:true});return}
   const {time,badge,penalty,mistakes}=timerSummary()
-  dialog($('#roomTitle').textContent,
+  dialog('Вот и порядок!',
+    '<p class="over">Уборка завершена</p>'+
+    '<figure><canvas width="720" height="580"></canvas><figcaption>'+$('#roomTitle').textContent+'</figcaption>'+DAISY+'</figure>'+
     (badge?'<p class="badge">'+badge+'</p>':'')+
-    '<span class="caption" style="left:28.7%">Время</span><span class="caption" style="left:73%">Сложено предметов</span>'+
-    '<p class="score" style="left:28.7%"><b>'+time+'</b><small>'+penalty+'</small></p>'+
-    '<p class="score" style="left:73%"><b>'+items.filter(it=>!it.egg).length+'</b><small>'+mistakes+'</small></p>',
+    '<div class="stats"><p class="time"><b>'+time+'</b><span>Время</span></p><p class="things"><b>'+items.filter(it=>!it.egg).length+'</b><span>Предметов</span></p></div>'+
+    '<p class="score"><small>'+[mistakes,penalty].filter(Boolean).join(' · ')+'</small></p>',
     'Начать сначала',reset,'Домой')
   $('#modalRuns').hidden=false
   $('#modalRuns').onclick=()=>showRuns(cheer)
   $('#cancel').onclick=()=>{modal.close();showMenu()}
-  modal.className=rule.aside?'win aside':'win'
-  for(let i=0;i<90;i++){
-    const bit=document.createElement('i')
-    bit.style.cssText='left:'+Math.random()*100+'%;background:'+['#ff6b6b','#ffc13b','#4ecdc4','#6c8cff','#ff8fd0','#7ed957'][i%6]+
-      ';animation-delay:'+(-Math.random()*4)+'s;animation-duration:'+(2.6+Math.random()*2)+'s'
-    modal.append(bit)
-  }
+  modal.className='win'
+  photo(modal.querySelector('canvas'))
+}
+const DAISY='<svg viewBox="-20 -20 40 40" aria-hidden="true"><g fill="#fffdf4">'+
+  [0,45,90,135,180,225,270,315].map(a=>'<ellipse cy="-11" rx="5" ry="9" transform="rotate('+a+')"/>').join('')+
+  '</g><circle r="6.5" fill="#f2b632"/></svg>'
+// The picture on the last window: the tidy room from its usual side, drawn close.
+function photo(img){
+  const view=[zoom,yaw,offset.x,offset.y]
+  zoom=rule.photo??1.25;yaw=rule.yaw??.67;offset.set(0,0)
+  renderer.setSize(img.width,img.height,false)
+  frameRoom(img.width,img.height,0,0,rule)
+  renderer.shadowMap.needsUpdate=true
+  renderer.render(scene,camera)
+  img.getContext('2d').drawImage(canvas,0,0,img.width,img.height)
+  ;[zoom,yaw]=view;offset.set(view[2],view[3])
+  canvas.style.width=''
+  resize()
 }
 // The four signs of the poultry house: what is clean, and a way to what is left.
 const ZONES=[
@@ -1039,7 +1056,7 @@ function setup(){
       </details>
       <small class="music-credit"><a href="https://www.scottbuckley.com.au/library/meanwhile/" target="_blank" rel="noopener noreferrer">Meanwhile</a> by Scott Buckley · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br>www.scottbuckley.com.au · Фрагмент, обработан для повтора.</small>
       <p><b>Поиск.</b> Нажмите «Найти вещь» или выберите категорию с отметкой «+10 с» в списке задач. Кольцо покажет вещь, а подпись подскажет, куда её убрать. Каждый поиск добавляет 10 секунд к результату.</p>
-      <p><b>Ошибки.</b> Если отпустить вещь над чужой секцией, к времени добавится 2 секунды. На пол можно бросать без штрафа.</p>
+      <p><b>Ошибки.</b> Если отпустить вещь над чужой секцией, к времени добавится 5 секунд. На пол можно бросать без штрафа.</p>
       <p><b>Сборка.</b> ${rule.timeAll?'Отсчёт начинается с первого дела и останавливается, когда '+(current.id==='poultry'?'убран весь птичник.':current.id==='bath'?'убрана вся ванная.':'готова вся конюшня.'):'Отсчёт начинается с первого поиска или поднятия вещи.'} Нажмите на таймер, чтобы выбрать лимит. При обратном отсчёте штраф вычитается из оставшегося времени. После сигнала можно продолжать.</p>
       ${current.id==='poultry'?`<p><b>Выпустите птиц.</b> Нажмите «Выпустить» над дверцей: выйдут только жители этой секции. Нажатие на знак у калитки приближает секцию, повторное возвращает общий вид. Ставни открываются нажатием.</p>
       <p><b>Соберите яйца.</b> Возьмите корзину и коснитесь каждого яйца. Яйца под птицей откроются, когда она сойдёт с гнезда. Коснитесь стола, чтобы открыть корзину, и разложите яйца рукой по лоткам с тем же знаком.</p>
@@ -1089,6 +1106,9 @@ function setup(){
     ['Повернуть влево','left',()=>changeView(1,-.16)],['Отдалить','minus',()=>changeView(.83)],
     ['Вся комната','fit',fit],['Приблизить','plus',()=>changeView(1.2)],['Повернуть вправо','right',()=>changeView(1,.16)]
   ])button('#view',name,icons[icon],fn)
+  // On a small screen the camera buttons are behind this one.
+  const unfold=button('#view','Управление камерой',icons.camera,()=>unfold.setAttribute('aria-expanded',String($('#view').classList.toggle('open'))),'fold')
+  unfold.setAttribute('aria-expanded','false')
   tools.forEach(([name,,svg],i)=>button('#tools',name,'<small>'+(i+1)+'</small>'+svg+name,()=>selectTool(i),'tool'))
 }
 function selectTool(i,choice=''){
@@ -1642,7 +1662,7 @@ function drop(e,moved){
     chargeMistake(()=>audio.play('time'))
     save()
     const fee=document.createElement('b')
-    fee.textContent='+2 с'
+    fee.textContent='+5 с'
     fee.style.cssText='position:absolute;border-radius:14px;padding:5px 10px;color:white;background:#bd4325;left:'+Math.max(0,Math.min(innerWidth-60,e.clientX-25))+'px;top:'+Math.max(50,e.clientY-45)+'px'
     $('#burst').append(fee)
     fee.animate([{transform:'translateY(0)'},{transform:'translateY(-14px)',offset:.65},{transform:'translateY(-40px)',opacity:0}],{duration:950}).onfinish=()=>fee.remove()
@@ -2119,6 +2139,7 @@ const cards=[
   {id:'stable',title:'Конюшня',storage:'cleaner.stable.1',count:24},
   {id:'poultry',title:'Птичник',storage:'cleaner.poultry.2',count:67,things:60}
 ]
+const things=card=>(card.things??card.count)+' предмет'+([24,64].includes(card.things??card.count)?'а':'ов')
 function updateCard(card){
   const data=readSave(card)
   let percent=card.state?.percent
@@ -2127,7 +2148,7 @@ function updateCard(card){
     percent=Math.round(n*100/(card.count+data.tasks.length))+'%'
   }
   card.tidy=percent==='100%'
-  const status=card.tidy?'Готово ✓':percent&&percent!=='0%'?'Продолжить · '+percent:(card.things??card.count)+' предмет'+([24,64].includes(card.things??card.count)?'а':'ов')
+  const status=card.tidy?'Готово ✓':percent&&percent!=='0%'?'Продолжить · '+percent:things(card)
   $('#'+card.id+' small').textContent=status
 }
 // The horses move all the time, so the open stable is drawn on every frame. In the menu they wait.
@@ -2282,23 +2303,48 @@ function put(id,x,y,from){
   card.style.transition=bubble.style.transition=''
   card.flight={from,x:x-from.x,y:y-from.y}
 }
-// On a wide screen the house clouds stand in an arc around it, on a tall one in two rows above it.
+// The house clouds cover no building. On a wide screen they stand in a row below the home,
+// on a tall one two above the buildings and two below, or four abreast below when there is no room above.
 function arrange(){
   if(!places)return
-  const {house,garage,stable,poultry,chimney}=places,{offsetWidth:w,offsetHeight:h}=$('#living')
-  if(innerWidth/innerHeight>.8){
-    // The house and its garage are one home, and the house clouds go round both.
-    const mid=(house.min.x+garage.max.x)/2,tall=house.max.y-house.min.y
-    // Wide enough to pass beside the logo.
-    const reach=Math.max((garage.max.x-house.min.x)/2,$('#sign img').offsetWidth/2+w/2+16)
-    const top=Math.max(house.min.y+tall*.08,h/2+20)
-    const low=Math.max(house.min.y+tall*.55,top+h+16)
-    put('living',mid-reach,top,chimney);put('kitchen',mid+reach,top,chimney)
-    put('bath',mid-reach-w*.25,low,chimney);put('outside',mid+reach+w*.25,low,chimney)
-  }else{
-    const row=Math.max($('#sign').getBoundingClientRect().bottom+8+h/2,house.min.y-h*1.6-24)
-    put('living',innerWidth*.27,row,chimney);put('kitchen',innerWidth*.73,row,chimney)
-    put('bath',innerWidth*.27,row+h+24,chimney);put('outside',innerWidth*.73,row+h+24,chimney)
+  const {house,garage,stable,poultry,chimney}=places,ids=cloudsOf.house
+  // Narrows the house clouds, or gives them back their own width, and tells their height.
+  const size=width=>{
+    for(const id of ids)$('#'+id).style.width=width?width+'px':''
+    return $('#living').offsetHeight
+  }
+  const h=size(),w=$('#living').offsetWidth
+  const bottom=Math.max(house.max.y,garage.max.y)
+  // Four side by side under the home, the row centred on a point.
+  const row=mid=>{
+    const width=Math.min(w,(innerWidth-64)/4)
+    const height=size(width),step=width+T.MathUtils.clamp((innerWidth-16-width*4)/3,16,width*.25)
+    const from=T.MathUtils.clamp(mid-step*1.5,width/2+8,innerWidth-width/2-8-step*3)
+    const y=Math.min(bottom+height*.6+6,innerHeight-height/2-8)
+    ids.forEach((id,i)=>put(id,from+step*i,y,chimney))
+  }
+  // Two between the sign and the buildings, two under them, the buttons at the foot left free.
+  const split=()=>{
+    const sky=$('#sign').getBoundingClientRect().bottom+8,roof=Math.min(stable.min.y,poultry.min.y)
+    const width=Math.min(w,(roof-sky)*w/h)
+    if(width<90)return false
+    const height=size(width),under=bottom+height*.6+6
+    if(sky+height>roof+4||under+height/2+8>innerHeight-58)return false
+    put('living',innerWidth*.27,sky+height/2,chimney);put('kitchen',innerWidth*.73,sky+height/2,chimney)
+    put('bath',innerWidth*.27,under,chimney);put('outside',innerWidth*.73,under,chimney)
+    return true
+  }
+  if(innerWidth/innerHeight>.8)row((house.min.x+garage.max.x)/2)
+  else if(!split()){
+    const slim=Math.min(w,(innerWidth-64)/4)
+    if(slim>=130&&bottom+h*slim/w*1.1+6<=innerHeight-58)row(innerWidth/2)
+    else{
+      // Too short for either: two rows over the buildings.
+      size()
+      const y=Math.max($('#sign').getBoundingClientRect().bottom+8+h/2,house.min.y-h*1.6-24)
+      put('living',innerWidth*.27,y,chimney);put('kitchen',innerWidth*.73,y,chimney)
+      put('bath',innerWidth*.27,y+h+24,chimney);put('outside',innerWidth*.73,y+h+24,chimney)
+    }
   }
   // The clouds of the outbuildings float above them.
   for(const [id,box] of [['garage',garage],['stable',stable],['poultry',poultry]]){
@@ -2467,10 +2513,7 @@ async function boot(){
   listSaved(cards)
   for(const card of cards)setupCard(card)
   showYard()
-  $('#records').onclick=()=>{
-    dialog('Мои рекорды',boardHtml(cards,format,lang),'Закрыть')
-    modal.className='runs'
-  }
+  $('#records').onclick=()=>showStats('Мои рекорды')
   for(const name in spots){
     spots[name].onclick=()=>openClouds(name)
     // Switching buildings waits for the mouse to rest: the way to a cloud may cross the other one.

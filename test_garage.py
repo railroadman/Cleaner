@@ -79,12 +79,12 @@ def play(page):
         mouse.up()
         page.wait_for_timeout(60)
 
-    # A wrong section costs seven seconds and returns the thing.
+    # A wrong section costs five seconds and returns the thing.
     batteries=[at for key,_,at in categories if key=='battery'][0]
     first=next(i for i,row in enumerate(rows) if own[i]=='wheel' and row[5]=='floor')
     drag(first,batteries)
     assert state(page)['items'][first]==rows[first]
-    assert state(page)['timer']['mistakes']==1 and 2000<=state(page)['timer']['ms']<7000,state(page)['timer']
+    assert state(page)['timer']['mistakes']==1 and 5000<=state(page)['timer']['ms']<10000,state(page)['timer']
 
     # A closed drawer takes nothing and costs nothing.
     assert state(page)['furniture']=={'drawer-g-fastener':True,'drawer-g-socket':True,'drawer-g-supply':True}
@@ -232,7 +232,7 @@ def lobby(page):
         page.mouse.move(box['x']+box['width']*(.2+k*.02),box['y']+box['height']*.85)
         page.wait_for_timeout(60)
     assert opened()=='house',opened()
-    # Resting on the other building switches to it. The kitchen cloud covers its top.
+    # Resting on the other building switches to it.
     sweep('#garageSpot',.9)
     page.wait_for_timeout(800)
     assert opened()=='garage',opened()

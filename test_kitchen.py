@@ -152,8 +152,8 @@ def play(page):
         drag(i,h,wrong)
         assert state(page)['items'][i]==rows[i]
     page.wait_for_timeout(500)
-    assert state(page)['timer']['mistakes']==3 and state(page)['timer']['ms']>=16000
-    assert '+00:16' in page.inner_text('#penalty') and page.inner_text('#mistakes').endswith('3')
+    assert state(page)['timer']['mistakes']==3 and state(page)['timer']['ms']>=25000
+    assert '+00:25' in page.inner_text('#penalty') and page.inner_text('#mistakes').endswith('3')
     print('Menu, independent timers, hint penalty, lighting and fridge passed.')
     i=0
     for name,(count,height,dest) in zip(names,categories):
@@ -230,7 +230,7 @@ def play(page):
     mouse.click(*fridge)
     page.wait_for_selector('dialog[open]',timeout=3500)
     assert page.inner_text('#percent')=='100%'
-    assert '+00:16' in page.inner_text('dialog')
+    assert '+00:25' in page.inner_text('dialog')
     page.click('#cancel')
     assert living(page)==other
     page.click('#house')

@@ -122,7 +122,7 @@ def test_sorting(browser):
 
 def test_mistakes(browser):
     page=open_bath(fresh(browser))
-    drag(page,item(page,1),slot(page,'b-p2'))
+    drag(page,item(page,1),slot(page,'b-p5'))
     assert page.inner_text('#mistakes')=='Ошибки 1'
     drag(page,item(page,1),slot(page,'b-rug'))       # the floor
     drag(page,item(page,16),slot(page,'b-d2'))       # a shut drawer

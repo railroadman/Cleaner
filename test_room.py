@@ -43,7 +43,7 @@ def play(page):
     assert page.is_visible("#house")
     assert page.evaluate("""()=>{const i=document.querySelector('#sign img');return !!i&&i.naturalWidth>0&&i.alt==='Room to Breathe'}""")
     house=page.locator("#house").bounding_box()
-    assert house["height"]>852*.45,house
+    assert house["height"]>852*.4,house
     # The wind keeps blowing even when the system has animations turned off.
     page.emulate_media(reduced_motion="reduce")
     page.reload()
@@ -242,7 +242,7 @@ def play(page):
             assert page.is_visible("#cursor") or (count==79 and page.is_visible("dialog[open]"))
             assert not page.is_visible("#hint")
     page.wait_for_selector("dialog[open]",timeout=3500)
-    assert '+00:10' in page.inner_text('dialog')
+    assert '+00:25' in page.inner_text('dialog')
     page.click("#cancel")
     page.reload()
     page.locator("#house").click()

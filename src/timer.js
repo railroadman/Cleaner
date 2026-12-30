@@ -1,11 +1,11 @@
 // Count active play time, excluding hidden tabs and time between visits.
-import {addRun,keepOldRecord,recordKey} from './history.js'
+import {addRun,keepOldRecord,recordKey,searchFee,mistakeFee} from './history.js'
 const timer=document.querySelector('#timer')
 const display=document.querySelector('#elapsed')
 const limit=document.querySelector('#limit')
 const caption=document.querySelector('#timerTitle')
 let bestKey,limitKey,bound=false,active=false
-const searchFee=10000,mistakeFee=2000,penalty=document.querySelector('#penalty')
+const penalty=document.querySelector('#penalty')
 const mistakesLabel=document.querySelector('#mistakes')
 let searches=0,mistakes=0
 const fees=()=>searches*searchFee+mistakes*mistakeFee
