@@ -1054,7 +1054,7 @@ function setup(){
         <label>Дождь<input data-channel="rain" type="range" min="0" max="100"></label>
         <label>Музыка<input data-channel="music" type="range" min="0" max="100"></label>
       </details>
-      <small class="music-credit"><a href="https://www.scottbuckley.com.au/library/meanwhile/" target="_blank" rel="noopener noreferrer">Meanwhile</a> by Scott Buckley · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br>www.scottbuckley.com.au · Фрагмент, обработан для повтора.</small>
+      <small class="music-credit">Meanwhile by Scott Buckley · CC BY 4.0 (creativecommons.org/licenses/by/4.0)<br>www.scottbuckley.com.au · Фрагмент, обработан для повтора.</small>
       <p><b>Поиск.</b> Нажмите «Найти вещь» или выберите категорию с отметкой «+10 с» в списке задач. Кольцо покажет вещь, а подпись подскажет, куда её убрать. Каждый поиск добавляет 10 секунд к результату.</p>
       <p><b>Ошибки.</b> Если отпустить вещь над чужой секцией, к времени добавится 5 секунд. На пол можно бросать без штрафа.</p>
       <p><b>Сборка.</b> ${rule.timeAll?'Отсчёт начинается с первого дела и останавливается, когда '+(current.id==='poultry'?'убран весь птичник.':current.id==='bath'?'убрана вся ванная.':'готова вся конюшня.'):'Отсчёт начинается с первого поиска или поднятия вещи.'} Нажмите на таймер, чтобы выбрать лимит. При обратном отсчёте штраф вычитается из оставшегося времени. После сигнала можно продолжать.</p>
@@ -2187,7 +2187,7 @@ function showMenu(){
   openClouds(building(current.id));showYard()
   document.body.classList.remove('evening')
   readout.hidden=true
-  document.title='Cleaner'
+  document.title='Room to Breathe'
   $('#'+current.id).focus({preventScroll:true})
   current=null
   previews()
@@ -2207,7 +2207,7 @@ function enterRoom(card){
   $('#playfield').hidden=false
   yard.stop();audio.place(['garage','outside','stable','poultry'].includes(card.id)?'garage':'room')
   $('#roomTitle').textContent=card.title
-  document.title=card.title+' · Cleaner'
+  document.title=card.title+' · Room to Breathe'
   canvas.setAttribute('aria-label',card.title)
   calls.hidden=!actor()
   marker.classList.toggle('front',!!rule.guide)
